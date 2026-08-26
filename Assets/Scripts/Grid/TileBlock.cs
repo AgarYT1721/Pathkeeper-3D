@@ -85,6 +85,43 @@ public class TileBlock : MonoBehaviour
         }
     }
 
+    public void SetImmutableState(bool immutable)
+    {
+        isImmutable = immutable;
+        if (directionalArrow == null)
+        {
+            Transform t = transform.Find("Arrow");
+            if (t == null) t = transform.Find("Triangle");
+            directionalArrow = t;
+        }
+
+        if (directionalArrow != null)
+        {
+            directionalArrow.gameObject.SetActive(!immutable);
+        }
+
+        if (hoverIndicator != null && immutable)
+        {
+            hoverIndicator.SetActive(false);
+        }
+
+        // Extrude the tile itself as a seamless solid stone column
+        if (immutable)
+        {
+            transform.localScale = new Vector3(1.0f, 1.4f, 1.0f);
+            Vector3 p = transform.position;
+            p.y = 0.525f;
+            transform.position = p;
+        }
+        else
+        {
+            transform.localScale = new Vector3(1.0f, 0.35f, 1.0f);
+            Vector3 p = transform.position;
+            p.y = 0f;
+            transform.position = p;
+        }
+    }
+
     public void SetDirection(Direction newDir)
     {
         SnapDirection(newDir);
@@ -230,9 +267,65 @@ public class TileBlock : MonoBehaviour
 
     private IEnumerator LandingThumpRoutine()
     {
-        Vector3 originalScale = new Vector3(1f, 0.35f, 1f);
-        transform.localScale = new Vector3(1.06f, 0.30f, 1.06f); // Landing squash
+        Vector3 originalScale = isImmutable ? new Vector3(1f, 1.4f, 1f) : new Vector3(1f, 0.35f, 1f);
+        transform.localScale = new Vector3(originalScale.x * 1.05f, originalScale.y * 0.92f, originalScale.z * 1.05f); // Landing squash
         yield return new WaitForSeconds(0.06f);
         transform.localScale = originalScale;
+    }
+
+    public void AnimateScramble(float delay, Direction newTargetDir)
+    {
+        currentDirection = newTargetDir;
+        StartCoroutine(ScrambleRoutine(delay, newTargetDir));
+    }
+
+    private IEnumerator ScrambleRoutine(float delay, Direction newTargetDir)
+    {
+        if (delay > 0f)
+        {
+            yield return new WaitForSeconds(delay);
+        }
+
+        Vector3 originalPos = transform.position;
+        float baseY = isImmutable ? 0.525f : 0f;
+        originalPos.y = baseY;
+        Vector3 origScale = isImmutable ? new Vector3(1.0f, 1.4f, 1.0f) : new Vector3(1.0f, 0.35f, 1.0f);
+
+        float duration = 0.36f;
+        float elapsed = 0f;
+
+        float targetYAngle = (int)newTargetDir * 90f;
+        Quaternion targetRot = Quaternion.Euler(0f, targetYAngle, 0f);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+
+            // 1. Smooth parabolic jump pop
+            float hopY = Mathf.Sin(t * Mathf.PI) * (isImmutable ? 0.18f : 0.35f);
+            transform.position = new Vector3(originalPos.x, baseY + hopY, originalPos.z);
+
+            // 2. Energetic 360 arrow spin (normal tiles only)
+            if (directionalArrow != null && !isImmutable)
+            {
+                directionalArrow.localRotation = Quaternion.Euler(0f, targetYAngle + (360f * (1f - t)), 0f);
+            }
+
+            // 3. Squash and stretch
+            float stretch = 1f + (Mathf.Sin(t * Mathf.PI) * 0.14f);
+            transform.localScale = new Vector3(origScale.x / Mathf.Sqrt(stretch), origScale.y * stretch, origScale.z / Mathf.Sqrt(stretch));
+
+            yield return null;
+        }
+
+        transform.position = originalPos;
+        transform.localScale = origScale;
+        if (directionalArrow != null && !isImmutable)
+        {
+            directionalArrow.localRotation = targetRot;
+        }
+
+        StartCoroutine(LandingThumpRoutine());
     }
 }

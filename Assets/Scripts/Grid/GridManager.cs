@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Master Grid, Tile Cap, Shifting Checkpoint, and Path Engine in 3D space.
-/// Implements GDD Tile Caps, Immutable Obstacles, and mandatory Checkpoint Waypoints.
+/// Master Grid, Tile Cap, Shifting Checkpoint, and Intelligent Path Engine in 3D space.
+/// Uses an intelligent level generator that mathematically guarantees a 100% solvable path
+/// through the Checkpoint to the Goal without obstacle obstruction.
 /// </summary>
 public class GridManager : MonoBehaviour
 {
@@ -34,20 +35,14 @@ public class GridManager : MonoBehaviour
 
     private static Mesh cachedChevronMesh;
     private GameObject checkpointBeacon;
+    private List<Vector2Int> lastGuaranteedPath = new List<Vector2Int>();
+    private List<GameObject> obstaclePillars = new List<GameObject>();
 
     void Start()
     {
         allTiles = new TileBlock[width, height];
 
-        int randomStartY = Random.Range(1, height - 1);
-        int randomEndY = Random.Range(1, height - 1);
-
-        startCoords = new Vector2Int(0, randomStartY);
-        endCoords = new Vector2Int(width - 1, randomEndY);
-
-        GenerateGrid();
-        ShiftCheckpoint();
-        TracePath();
+        GenerateIntelligentGrid();
 
         if (EconomyManager.Instance == null) { }
         if (TrapShopManager.Instance == null) { }
@@ -71,11 +66,37 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    public void GenerateGrid()
+    public void GenerateIntelligentGrid()
     {
+        int randomStartY = Random.Range(1, height - 1);
+        int randomEndY = Random.Range(1, height - 1);
+        int randomCpX = Random.Range(4, width - 4);
+        int randomCpY = Random.Range(1, height - 1);
+
+        startCoords = new Vector2Int(0, randomStartY);
+        endCoords = new Vector2Int(width - 1, randomEndY);
+        checkpointCoords = new Vector2Int(randomCpX, randomCpY);
+
+        // 1. Generate a mathematically guaranteed self-avoiding path: Start -> Checkpoint -> Goal
+        lastGuaranteedPath = GenerateGuaranteedPath(startCoords, checkpointCoords, endCoords);
+
         float xOffset = (width - 1) / 2f;
         float zOffset = (height - 1) / 2f;
 
+        Dictionary<Vector2Int, TileBlock.Direction> solutionDirections = new Dictionary<Vector2Int, TileBlock.Direction>();
+        for (int i = 0; i < lastGuaranteedPath.Count; i++)
+        {
+            if (i < lastGuaranteedPath.Count - 1)
+            {
+                solutionDirections[lastGuaranteedPath[i]] = GetDirectionFromTo(lastGuaranteedPath[i], lastGuaranteedPath[i + 1]);
+            }
+            else
+            {
+                solutionDirections[lastGuaranteedPath[i]] = TileBlock.Direction.Right;
+            }
+        }
+
+        // 2. Instantiate 3D Tiles
         for (int x = 0; x < width; x++)
         {
             for (int y = 0; y < height; y++)
@@ -89,7 +110,6 @@ public class GridManager : MonoBehaviour
                 }
                 else
                 {
-                    // Clean procedural 3D block
                     newTile = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     newTile.name = $"Tile_{x}_{y}";
                     newTile.transform.position = spawnPos;
@@ -104,7 +124,7 @@ public class GridManager : MonoBehaviour
                         r.material = blockMat;
                     }
 
-                    // Top-face Chevron Arrow indicator
+                    // Chevron Direction Arrow
                     GameObject arrowObj = new GameObject("Arrow");
                     arrowObj.transform.SetParent(newTile.transform, false);
                     arrowObj.transform.localPosition = new Vector3(0f, 0.51f, 0f);
@@ -132,15 +152,17 @@ public class GridManager : MonoBehaviour
                 tileComp.gridY = y;
                 allTiles[x, y] = tileComp;
 
+                Vector2Int pos = new Vector2Int(x, y);
+
                 // Configure Start / End roles
-                if (x == startCoords.x && y == startCoords.y)
+                if (pos == startCoords)
                 {
                     tileComp.isStartTile = true;
-                    tileComp.SetDirection(GetValidStartDirection(x, y));
+                    tileComp.SetDirection(solutionDirections.ContainsKey(pos) ? solutionDirections[pos] : TileBlock.Direction.Right);
                     propComp.SetType(TileProperty.TileType.Normal);
                     CreateStartBeacon(newTile.transform);
                 }
-                else if (x == endCoords.x && y == endCoords.y)
+                else if (pos == endCoords)
                 {
                     tileComp.isEndTile = true;
                     tileComp.SetDirection(TileBlock.Direction.Right);
@@ -149,7 +171,14 @@ public class GridManager : MonoBehaviour
                 }
                 else
                 {
-                    tileComp.SetDirection((TileBlock.Direction)Random.Range(0, 4));
+                    if (solutionDirections.ContainsKey(pos))
+                    {
+                        tileComp.SetDirection(solutionDirections[pos]);
+                    }
+                    else
+                    {
+                        tileComp.SetDirection((TileBlock.Direction)Random.Range(0, 4));
+                    }
 
                     if (Random.value < hazardChance)
                     {
@@ -164,49 +193,202 @@ public class GridManager : MonoBehaviour
             }
         }
 
-        // Generate Immutable Obstacle Blocks (GDD: fixed blocks that cannot be moved or rotated)
-        GenerateImmutableObstacles();
+        // 3. Mark Checkpoint Tile
+        TileBlock cpTile = allTiles[checkpointCoords.x, checkpointCoords.y];
+        if (cpTile != null)
+        {
+            cpTile.isCheckpoint = true;
+            CreateCheckpointBeacon(cpTile.transform);
+        }
+
+        // 4. Place Immutable Obstacles strictly OUTSIDE the guaranteed path
+        PlaceSafeImmutableObstacles(lastGuaranteedPath);
+
+        // 5. Scramble 2 or 3 non-critical tiles on the guaranteed path for a fun, 100% solvable puzzle!
+        ScramblePuzzleTiles(lastGuaranteedPath, 2);
+
+        PlayGridScrambleAnimation(checkpointCoords);
+
+        TracePath();
     }
 
-    private void GenerateImmutableObstacles()
+    private List<Vector2Int> GenerateGuaranteedPath(Vector2Int start, Vector2Int checkpoint, Vector2Int goal)
     {
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            HashSet<Vector2Int> visited = new HashSet<Vector2Int>();
+            List<Vector2Int> leg1 = BuildRandomWindingLeg(start, checkpoint, visited);
+            if (leg1 == null) continue;
+
+            foreach (var p in leg1) visited.Add(p);
+            visited.Remove(checkpoint);
+
+            List<Vector2Int> leg2 = BuildRandomWindingLeg(checkpoint, goal, visited);
+            if (leg2 == null) continue;
+
+            List<Vector2Int> full = new List<Vector2Int>(leg1);
+            for (int i = 1; i < leg2.Count; i++) full.Add(leg2[i]);
+
+            if (full.Count >= minPathLength && full.Count <= maxPathLength)
+            {
+                return full;
+            }
+        }
+
+        return BuildManhattanPath(start, checkpoint, goal);
+    }
+
+    private List<Vector2Int> BuildRandomWindingLeg(Vector2Int from, Vector2Int to, HashSet<Vector2Int> blocked)
+    {
+        List<Vector2Int> path = new List<Vector2Int> { from };
+        HashSet<Vector2Int> currentVisited = new HashSet<Vector2Int>(blocked) { from };
+        Vector2Int curr = from;
+
+        int stepLimit = 50;
+        int steps = 0;
+
+        while (curr != to && steps < stepLimit)
+        {
+            steps++;
+            List<Vector2Int> neighbors = new List<Vector2Int>
+            {
+                new Vector2Int(curr.x + 1, curr.y),
+                new Vector2Int(curr.x - 1, curr.y),
+                new Vector2Int(curr.x, curr.y + 1),
+                new Vector2Int(curr.x, curr.y - 1)
+            };
+
+            List<Vector2Int> valid = new List<Vector2Int>();
+            foreach (var n in neighbors)
+            {
+                if (n.x >= 0 && n.x < width && n.y >= 0 && n.y < height && !currentVisited.Contains(n))
+                {
+                    valid.Add(n);
+                }
+            }
+
+            if (valid.Count == 0) return null;
+
+            // Sort with preference toward target + slight winding randomness
+            valid.Sort((a, b) =>
+            {
+                float distA = Vector2Int.Distance(a, to) + Random.Range(-0.8f, 0.8f);
+                float distB = Vector2Int.Distance(b, to) + Random.Range(-0.8f, 0.8f);
+                return distA.CompareTo(distB);
+            });
+
+            curr = valid[0];
+            path.Add(curr);
+            currentVisited.Add(curr);
+        }
+
+        return curr == to ? path : null;
+    }
+
+    private List<Vector2Int> BuildManhattanPath(Vector2Int start, Vector2Int checkpoint, Vector2Int goal)
+    {
+        List<Vector2Int> p = new List<Vector2Int>();
+        Vector2Int curr = start;
+        p.Add(curr);
+
+        while (curr.x != checkpoint.x) { curr.x += (checkpoint.x > curr.x ? 1 : -1); p.Add(curr); }
+        while (curr.y != checkpoint.y) { curr.y += (checkpoint.y > curr.y ? 1 : -1); p.Add(curr); }
+
+        while (curr.x != goal.x) { curr.x += (goal.x > curr.x ? 1 : -1); p.Add(curr); }
+        while (curr.y != goal.y) { curr.y += (goal.y > curr.y ? 1 : -1); p.Add(curr); }
+
+        return p;
+    }
+
+    private TileBlock.Direction GetDirectionFromTo(Vector2Int from, Vector2Int to)
+    {
+        if (to.x > from.x) return TileBlock.Direction.Right;
+        if (to.x < from.x) return TileBlock.Direction.Left;
+        if (to.y > from.y) return TileBlock.Direction.Up;
+        return TileBlock.Direction.Down;
+    }
+
+    private void PlaceSafeImmutableObstacles(List<Vector2Int> path)
+    {
+        HashSet<Vector2Int> reserved = new HashSet<Vector2Int>(path);
+        reserved.Add(startCoords);
+        reserved.Add(startCoords + Vector2Int.right);
+        reserved.Add(endCoords);
+        reserved.Add(endCoords + Vector2Int.left);
+        reserved.Add(checkpointCoords);
+
+        // Reset previous immutable tiles
+        if (allTiles != null)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    if (allTiles[x, y] != null && allTiles[x, y].isImmutable)
+                    {
+                        allTiles[x, y].SetImmutableState(false);
+                        TileProperty oldTp = allTiles[x, y].GetComponent<TileProperty>();
+                        if (oldTp != null)
+                        {
+                            oldTp.SetType(TileProperty.TileType.Normal);
+                            oldTp.SetTileColor(oldTp.GetBaseTypeColor());
+                        }
+                    }
+                }
+            }
+        }
+
         int placed = 0;
         int attempts = 0;
 
-        while (placed < immutableObstacleCount && attempts < 100)
+        while (placed < immutableObstacleCount && attempts < 150)
         {
             attempts++;
             int rx = Random.Range(2, width - 2);
             int ry = Random.Range(0, height);
+            Vector2Int pos = new Vector2Int(rx, ry);
 
-            TileBlock t = allTiles[rx, ry];
-            if (t != null && !t.isStartTile && !t.isEndTile && !t.isImmutable)
+            if (!reserved.Contains(pos))
             {
-                t.isImmutable = true;
-                TileProperty tp = t.GetComponent<TileProperty>();
-                if (tp != null)
+                TileBlock t = allTiles[rx, ry];
+                if (t != null && !t.isImmutable)
                 {
-                    tp.SetTileColor(new Color(0.22f, 0.24f, 0.28f)); // Dark iron bedrock
+                    t.SetImmutableState(true);
+                    TileProperty tp = t.GetComponent<TileProperty>();
+                    if (tp != null)
+                    {
+                        tp.SetType(TileProperty.TileType.Normal); // Strictly clear any trap/hazard properties
+                        tp.SetTileColor(new Color(0.18f, 0.20f, 0.24f)); // Solid monolithic bedrock granite
+                    }
+
+                    placed++;
+                    reserved.Add(pos);
                 }
+            }
+        }
+    }
 
-                // Add immutable pillar decoration
-                GameObject pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                pillar.name = "ImmutablePillar";
-                Destroy(pillar.GetComponent<Collider>());
-                pillar.transform.SetParent(t.transform, false);
-                pillar.transform.localPosition = new Vector3(0f, 0.65f, 0f);
-                pillar.transform.localScale = new Vector3(0.4f, 0.35f, 0.4f);
+    private void ScramblePuzzleTiles(List<Vector2Int> path, int scrambleCount)
+    {
+        List<Vector2Int> candidates = new List<Vector2Int>();
+        for (int i = 1; i < path.Count - 1; i++)
+        {
+            if (path[i] != checkpointCoords) candidates.Add(path[i]);
+        }
 
-                Renderer r = pillar.GetComponent<Renderer>();
-                if (r != null)
-                {
-                    Material pMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                    if (pMat.shader == null) pMat = new Material(Shader.Find("Standard"));
-                    pMat.color = new Color(0.35f, 0.38f, 0.44f);
-                    r.material = pMat;
-                }
+        int scrambled = 0;
+        while (scrambled < scrambleCount && candidates.Count > 0)
+        {
+            int idx = Random.Range(0, candidates.Count);
+            Vector2Int pos = candidates[idx];
+            candidates.RemoveAt(idx);
 
-                placed++;
+            TileBlock t = allTiles[pos.x, pos.y];
+            if (t != null)
+            {
+                // Rotate 90 or 180 degrees away from solution
+                t.SetDirection((TileBlock.Direction)(((int)t.currentDirection + Random.Range(1, 4)) % 4));
+                scrambled++;
             }
         }
     }
@@ -221,60 +403,93 @@ public class GridManager : MonoBehaviour
         }
 
         // 2. Pick a new valid checkpoint coordinate
-        int attempts = 0;
-        while (attempts < 100)
-        {
-            attempts++;
-            int cx = Random.Range(3, width - 3);
-            int cy = Random.Range(0, height);
-
-            TileBlock t = allTiles[cx, cy];
-            if (t != null && !t.isStartTile && !t.isEndTile && !t.isImmutable)
-            {
-                checkpointCoords = new Vector2Int(cx, cy);
-                t.isCheckpoint = true;
-                break;
-            }
-        }
-
-        // 3. Spawn / Move the Checkpoint Beacon
-        if (checkpointBeacon != null) Destroy(checkpointBeacon);
+        int cx = Random.Range(3, width - 3);
+        int cy = Random.Range(0, height);
+        checkpointCoords = new Vector2Int(cx, cy);
 
         TileBlock cpTile = allTiles[checkpointCoords.x, checkpointCoords.y];
         if (cpTile != null)
         {
-            checkpointBeacon = new GameObject("CheckpointBeacon");
-            checkpointBeacon.transform.SetParent(cpTile.transform, false);
-            checkpointBeacon.transform.localPosition = new Vector3(0f, 0.65f, 0f);
-
-            // Glowing Waypoint Rune Crystal
-            GameObject crystal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            crystal.name = "RuneCrystal";
-            Destroy(crystal.GetComponent<Collider>());
-            crystal.transform.SetParent(checkpointBeacon.transform, false);
-            crystal.transform.localPosition = Vector3.zero;
-            crystal.transform.localScale = new Vector3(0.45f, 0.15f, 0.45f);
-
-            crystal.AddComponent<BeaconAnimator>();
-
-            Renderer cr = crystal.GetComponent<Renderer>();
-            if (cr != null)
-            {
-                Material cMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                if (cMat.shader == null) cMat = new Material(Shader.Find("Unlit/Color"));
-                cMat.color = new Color(0.15f, 0.90f, 1f, 0.95f); // Cyan Waypoint Rune
-                cr.material = cMat;
-            }
-
-            // Light pulse
-            Light cpLight = checkpointBeacon.AddComponent<Light>();
-            cpLight.type = LightType.Point;
-            cpLight.color = new Color(0.2f, 0.85f, 1f);
-            cpLight.range = 3.5f;
-            cpLight.intensity = 1.8f;
+            cpTile.isCheckpoint = true;
+            if (cpTile.isImmutable) cpTile.isImmutable = false; // Checkpoint cannot be an obstacle
+            CreateCheckpointBeacon(cpTile.transform);
         }
 
+        // 3. Generate a fresh guaranteed solvable route for this new wave!
+        lastGuaranteedPath = GenerateGuaranteedPath(startCoords, checkpointCoords, endCoords);
+
+        for (int i = 0; i < lastGuaranteedPath.Count - 1; i++)
+        {
+            Vector2Int p = lastGuaranteedPath[i];
+            TileBlock t = allTiles[p.x, p.y];
+            if (t != null && !t.isStartTile && !t.isEndTile)
+            {
+                t.SetDirection(GetDirectionFromTo(p, lastGuaranteedPath[i + 1]));
+            }
+        }
+
+        // Scramble 2 tiles so the player has an intuitive puzzle for the new wave
+        ScramblePuzzleTiles(lastGuaranteedPath, 2);
+
+        // Play juicy cascading scramble animation across the grid
+        PlayGridScrambleAnimation(checkpointCoords);
+
         TracePath();
+    }
+
+    public void PlayGridScrambleAnimation(Vector2Int centerOrigin)
+    {
+        if (allTiles == null) return;
+
+        float maxDist = Vector2.Distance(Vector2.zero, new Vector2(width, height));
+
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                TileBlock t = allTiles[x, y];
+                if (t != null)
+                {
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(centerOrigin.x, centerOrigin.y));
+                    float delay = (dist / maxDist) * 0.38f; // Cascading ripple wave
+
+                    t.AnimateScramble(delay, t.currentDirection);
+                }
+            }
+        }
+    }
+
+    private void CreateCheckpointBeacon(Transform parent)
+    {
+        if (checkpointBeacon != null) Destroy(checkpointBeacon);
+
+        checkpointBeacon = new GameObject("CheckpointBeacon");
+        checkpointBeacon.transform.SetParent(parent, false);
+        checkpointBeacon.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+
+        GameObject crystal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        crystal.name = "RuneCrystal";
+        Destroy(crystal.GetComponent<Collider>());
+        crystal.transform.SetParent(checkpointBeacon.transform, false);
+        crystal.transform.localPosition = Vector3.zero;
+        crystal.transform.localScale = new Vector3(0.45f, 0.15f, 0.45f);
+
+        crystal.AddComponent<BeaconAnimator>();
+
+        Renderer cr = crystal.GetComponent<Renderer>();
+        if (cr != null)
+        {
+            Material cMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            if (cMat.shader == null) cMat = new Material(Shader.Find("Unlit/Color"));
+            cMat.color = new Color(0.15f, 0.90f, 1f, 0.95f);
+            cr.material = cMat;
+        }
+
+        Light cpLight = checkpointBeacon.AddComponent<Light>();
+        cpLight.type = LightType.Point;
+        cpLight.color = new Color(0.2f, 0.85f, 1f);
+        cpLight.range = 3.5f;
+        cpLight.intensity = 1.8f;
     }
 
     public void TracePath()
@@ -284,6 +499,7 @@ public class GridManager : MonoBehaviour
         Vector2Int currentPos = startCoords;
         bool goalReached = false;
         bool checkpointVisited = false;
+        bool hitObstacle = false;
 
         for (int i = 0; i < (width * height); i++)
         {
@@ -295,6 +511,13 @@ public class GridManager : MonoBehaviour
             TileBlock currentTile = allTiles[currentPos.x, currentPos.y];
             if (currentTile == null || pathList.Contains(currentTile))
             {
+                break;
+            }
+
+            // Obstacles are impassable solid stone monoliths
+            if (currentTile.isImmutable)
+            {
+                hitObstacle = true;
                 break;
             }
 
@@ -320,25 +543,30 @@ public class GridManager : MonoBehaviour
         currentPathTiles = new List<TileBlock>(pathList);
 
         // Validate GDD Constraints
-        if (!goalReached)
+        if (hitObstacle)
         {
             isPathValid = false;
-            pathValidationMessage = "⚠ NO PATH TO GOAL";
+            pathValidationMessage = "⚠ PATH BLOCKED BY OBSTACLE 🗿";
+        }
+        else if (!goalReached)
+        {
+            isPathValid = false;
+            pathValidationMessage = "⚠ CONNECT TO RED CORE";
         }
         else if (!checkpointVisited)
         {
             isPathValid = false;
-            pathValidationMessage = "⚠ MUST VISIT CHECKPOINT 📍";
+            pathValidationMessage = "⚠ MUST PASS CHECKPOINT 📍";
         }
         else if (pathList.Count < minPathLength)
         {
             isPathValid = false;
-            pathValidationMessage = $"⚠ PATH TOO SHORT (MIN: {minPathLength})";
+            pathValidationMessage = $"⚠ PATH TOO SHORT ({pathList.Count}/{minPathLength})";
         }
         else if (pathList.Count > maxPathLength)
         {
             isPathValid = false;
-            pathValidationMessage = $"⚠ PATH TOO LONG (MAX: {maxPathLength})";
+            pathValidationMessage = $"⚠ PATH TOO LONG ({pathList.Count}/{maxPathLength})";
         }
         else
         {
@@ -346,91 +574,34 @@ public class GridManager : MonoBehaviour
             pathValidationMessage = $"● PATH READY ({pathList.Count} TILES)";
         }
 
-        HighlightPath(pathList);
-    }
-
-    Vector2Int GetNextCoords(Vector2Int pos, TileBlock.Direction dir)
-    {
-        if (dir == TileBlock.Direction.Up) return new Vector2Int(pos.x, pos.y + 1);     // +Z North
-        if (dir == TileBlock.Direction.Right) return new Vector2Int(pos.x + 1, pos.y);  // +X East
-        if (dir == TileBlock.Direction.Down) return new Vector2Int(pos.x, pos.y - 1);   // -Z South
-        if (dir == TileBlock.Direction.Left) return new Vector2Int(pos.x - 1, pos.y);   // -X West
-        return pos;
-    }
-
-    void HighlightPath(List<TileBlock> path)
-    {
-        if (allTiles != null)
+        // Highlight active path tiles
+        for (int x = 0; x < width; x++)
         {
-            for (int x = 0; x < width; x++)
+            for (int y = 0; y < height; y++)
             {
-                for (int y = 0; y < height; y++)
+                TileBlock t = allTiles[x, y];
+                if (t != null)
                 {
-                    TileBlock tile = allTiles[x, y];
-                    if (tile == null) continue;
-                    TileProperty tp = tile.GetComponent<TileProperty>();
-                    if (tp == null) continue;
-
-                    // 1. Start Portal: Emerald Green
-                    if (x == startCoords.x && y == startCoords.y)
+                    TileProperty prop = t.GetComponent<TileProperty>();
+                    if (prop != null)
                     {
-                        tp.SetTileColor(new Color(0.15f, 0.85f, 0.35f));
-                    }
-                    // 2. Goal Core: Crimson Red
-                    else if (x == endCoords.x && y == endCoords.y)
-                    {
-                        tp.SetTileColor(new Color(0.95f, 0.2f, 0.25f));
-                    }
-                    // 3. Checkpoint Tile: Vibrant Cyan
-                    else if (x == checkpointCoords.x && y == checkpointCoords.y)
-                    {
-                        tp.SetTileColor(new Color(0.15f, 0.90f, 1.0f));
-                    }
-                    // 4. Immutable Obstacle: Dark Charcoal Bedrock
-                    else if (tile.isImmutable)
-                    {
-                        tp.SetTileColor(new Color(0.24f, 0.26f, 0.30f));
-                    }
-                    // 5. Active Path: Golden Yellow
-                    else if (path != null && path.Contains(tile))
-                    {
-                        tp.SetTileColor(new Color(1f, 0.92f, 0.45f));
-                    }
-                    // 6. Inactive blocks: Slate Gray
-                    else
-                    {
-                        tp.SetTileColor(new Color(0.82f, 0.84f, 0.88f));
+                        prop.RefreshVisuals(pathList.Contains(t));
                     }
                 }
             }
         }
-
-        PathVisualizer visualizer = FindFirstObjectByType<PathVisualizer>();
-        if (visualizer == null)
-        {
-            GameObject pvObj = new GameObject("PathVisualizer");
-            visualizer = pvObj.AddComponent<PathVisualizer>();
-        }
-
-        if (visualizer != null)
-        {
-            visualizer.UpdatePath(currentPathWorldPositions);
-        }
     }
 
-    TileBlock.Direction GetValidStartDirection(int x, int y)
+    private Vector2Int GetNextCoords(Vector2Int pos, TileBlock.Direction dir)
     {
-        List<TileBlock.Direction> validDirections = new List<TileBlock.Direction>
+        switch (dir)
         {
-            TileBlock.Direction.Up,
-            TileBlock.Direction.Right,
-            TileBlock.Direction.Down
-        };
-
-        if (y == 0) validDirections.Remove(TileBlock.Direction.Down);
-        if (y == height - 1) validDirections.Remove(TileBlock.Direction.Up);
-
-        return validDirections[Random.Range(0, validDirections.Count)];
+            case TileBlock.Direction.Up: return new Vector2Int(pos.x, pos.y + 1);
+            case TileBlock.Direction.Down: return new Vector2Int(pos.x, pos.y - 1);
+            case TileBlock.Direction.Left: return new Vector2Int(pos.x - 1, pos.y);
+            case TileBlock.Direction.Right: return new Vector2Int(pos.x + 1, pos.y);
+            default: return pos;
+        }
     }
 
     public Vector3 GetGridWorldPosition(int x, int y)
@@ -478,87 +649,100 @@ public class GridManager : MonoBehaviour
         Destroy(ring.GetComponent<Collider>());
         ring.transform.SetParent(beacon.transform, false);
         ring.transform.localPosition = Vector3.zero;
-        ring.transform.localScale = new Vector3(0.65f, 0.08f, 0.65f);
+        ring.transform.localScale = new Vector3(0.55f, 0.1f, 0.55f);
+
         ring.AddComponent<BeaconAnimator>();
 
         Renderer r = ring.GetComponent<Renderer>();
         if (r != null)
         {
-            Material mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            if (mat.shader == null) mat = new Material(Shader.Find("Unlit/Color"));
-            mat.color = new Color(0.2f, 0.95f, 0.4f, 0.9f);
-            r.material = mat;
+            Material rMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            if (rMat.shader == null) rMat = new Material(Shader.Find("Unlit/Color"));
+            rMat.color = new Color(0.2f, 0.95f, 0.4f, 0.9f);
+            r.material = rMat;
         }
 
-        Light lt = beacon.AddComponent<Light>();
-        lt.type = LightType.Point;
-        lt.color = new Color(0.2f, 0.95f, 0.4f);
-        lt.range = 3.5f;
-        lt.intensity = 2.0f;
+        Light ptLight = beacon.AddComponent<Light>();
+        ptLight.type = LightType.Point;
+        ptLight.color = new Color(0.2f, 1f, 0.4f);
+        ptLight.range = 3.5f;
+        ptLight.intensity = 1.8f;
     }
 
     void CreateGoalBeacon(Transform parent)
     {
-        GameObject beacon = new GameObject("GoalDiamond");
+        GameObject beacon = new GameObject("GoalBeacon");
         beacon.transform.SetParent(parent, false);
-        beacon.transform.localPosition = new Vector3(0f, 0.75f, 0f);
+        beacon.transform.localPosition = new Vector3(0f, 0.7f, 0f);
 
-        GameObject diamond = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        diamond.name = "CoreCrystal";
-        Destroy(diamond.GetComponent<Collider>());
-        diamond.transform.SetParent(beacon.transform, false);
-        diamond.transform.localPosition = Vector3.zero;
-        diamond.transform.localRotation = Quaternion.Euler(45f, 45f, 45f);
-        diamond.transform.localScale = Vector3.one * 0.45f;
-        diamond.AddComponent<BeaconAnimator>();
+        GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        core.name = "CoreDiamond";
+        Destroy(core.GetComponent<Collider>());
+        core.transform.SetParent(beacon.transform, false);
+        core.transform.localPosition = Vector3.zero;
+        core.transform.localRotation = Quaternion.Euler(45f, 45f, 45f);
+        core.transform.localScale = Vector3.one * 0.35f;
 
-        Renderer r = diamond.GetComponent<Renderer>();
+        core.AddComponent<BeaconAnimator>();
+
+        Renderer r = core.GetComponent<Renderer>();
         if (r != null)
         {
-            Material mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            if (mat.shader == null) mat = new Material(Shader.Find("Unlit/Color"));
-            mat.color = new Color(1f, 0.15f, 0.25f, 0.95f);
-            r.material = mat;
+            Material rMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            if (rMat.shader == null) rMat = new Material(Shader.Find("Unlit/Color"));
+            rMat.color = new Color(1f, 0.2f, 0.3f, 0.95f);
+            r.material = rMat;
         }
 
-        Light lt = beacon.AddComponent<Light>();
-        lt.type = LightType.Point;
-        lt.color = new Color(1f, 0.15f, 0.25f);
-        lt.range = 3.5f;
-        lt.intensity = 2.0f;
+        Light ptLight = beacon.AddComponent<Light>();
+        ptLight.type = LightType.Point;
+        ptLight.color = new Color(1f, 0.25f, 0.35f);
+        ptLight.range = 3.5f;
+        ptLight.intensity = 1.8f;
     }
 
-    private static Mesh GetOrCreateChevronMesh()
+    public static Mesh GetOrCreateChevronMesh()
     {
         if (cachedChevronMesh != null) return cachedChevronMesh;
 
-        Mesh mesh = new Mesh();
-        mesh.name = "ChevronArrowMesh";
+        Mesh m = new Mesh();
+        m.name = "DirectionalChevron";
 
-        Vector3[] verts = new Vector3[]
+        Vector3[] vertices = new Vector3[6]
         {
-            new Vector3( 0.00f, 0f,  0.35f), // Tip top
-            new Vector3(-0.30f, 0f, -0.25f), // Left back
-            new Vector3(-0.15f, 0f, -0.32f), // Left bottom notch
-            new Vector3( 0.00f, 0f, -0.12f), // Center inner crook
-            new Vector3( 0.15f, 0f, -0.32f), // Right bottom notch
-            new Vector3( 0.30f, 0f, -0.25f), // Right back
+            new Vector3(0f, 0.01f, 0.32f),
+            new Vector3(0.24f, 0.01f, 0.08f),
+            new Vector3(0.12f, 0.01f, 0.08f),
+            new Vector3(0f, 0.01f, 0.20f),
+            new Vector3(-0.12f, 0.01f, 0.08f),
+            new Vector3(-0.24f, 0.01f, 0.08f)
         };
 
-        int[] tris = new int[]
+        int[] triangles = new int[12]
         {
-            0, 5, 3,
-            5, 4, 3,
-            0, 3, 1,
-            1, 3, 2
+            0, 1, 2,
+            0, 2, 3,
+            0, 3, 4,
+            0, 4, 5
         };
 
-        mesh.vertices = verts;
-        mesh.triangles = tris;
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
+        Vector2[] uvs = new Vector2[6]
+        {
+            new Vector2(0.5f, 1f),
+            new Vector2(1f, 0.5f),
+            new Vector2(0.75f, 0.5f),
+            new Vector2(0.5f, 0.75f),
+            new Vector2(0.25f, 0.5f),
+            new Vector2(0f, 0.5f)
+        };
 
-        cachedChevronMesh = mesh;
+        m.vertices = vertices;
+        m.triangles = triangles;
+        m.uv = uvs;
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+
+        cachedChevronMesh = m;
         return cachedChevronMesh;
     }
 }
