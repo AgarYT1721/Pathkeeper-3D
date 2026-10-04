@@ -64,6 +64,12 @@ public class GridManager : MonoBehaviour
             GameObject hudObj = new GameObject("InGameHUD");
             hudObj.AddComponent<InGameHUD>();
         }
+
+        if (FindFirstObjectByType<SideFogManager>() == null)
+        {
+            GameObject fogObj = new GameObject("SideFogManager");
+            fogObj.AddComponent<SideFogManager>();
+        }
     }
 
     public void GenerateIntelligentGrid()
@@ -171,14 +177,7 @@ public class GridManager : MonoBehaviour
                 }
                 else
                 {
-                    if (solutionDirections.ContainsKey(pos))
-                    {
-                        tileComp.SetDirection(solutionDirections[pos]);
-                    }
-                    else
-                    {
-                        tileComp.SetDirection((TileBlock.Direction)Random.Range(0, 4));
-                    }
+                    tileComp.SetDirection((TileBlock.Direction)Random.Range(0, 4));
 
                     if (Random.value < hazardChance)
                     {
@@ -201,13 +200,16 @@ public class GridManager : MonoBehaviour
             CreateCheckpointBeacon(cpTile.transform);
         }
 
-        // 4. Place Immutable Obstacles strictly OUTSIDE the guaranteed path
+        // 4. Place Immutable Obstacles strictly OUTSIDE the guaranteed path corridor
         PlaceSafeImmutableObstacles(lastGuaranteedPath);
 
-        // 5. Scramble 2 or 3 non-critical tiles on the guaranteed path for a fun, 100% solvable puzzle!
-        ScramblePuzzleTiles(lastGuaranteedPath, 2);
-
+        // 5. Play initial ripple scramble animation across the grid
         PlayGridScrambleAnimation(checkpointCoords);
+
+        if (SideFogManager.Instance != null)
+        {
+            SideFogManager.Instance.UpdateBoardBounds(width * tileSpacing, height * tileSpacing);
+        }
 
         TracePath();
     }
@@ -395,8 +397,15 @@ public class GridManager : MonoBehaviour
 
     public void ShiftCheckpoint()
     {
+        ReshuffleEntireBoard();
+    }
+
+    public void ReshuffleEntireBoard()
+    {
+        if (allTiles == null) return;
+
         // 1. Clear old checkpoint flag
-        if (allTiles != null && checkpointCoords.x >= 0 && checkpointCoords.x < width && checkpointCoords.y >= 0 && checkpointCoords.y < height)
+        if (checkpointCoords.x >= 0 && checkpointCoords.x < width && checkpointCoords.y >= 0 && checkpointCoords.y < height)
         {
             TileBlock old = allTiles[checkpointCoords.x, checkpointCoords.y];
             if (old != null) old.isCheckpoint = false;
@@ -404,7 +413,7 @@ public class GridManager : MonoBehaviour
 
         // 2. Pick a new valid checkpoint coordinate
         int cx = Random.Range(3, width - 3);
-        int cy = Random.Range(0, height);
+        int cy = Random.Range(1, height - 1);
         checkpointCoords = new Vector2Int(cx, cy);
 
         TileBlock cpTile = allTiles[checkpointCoords.x, checkpointCoords.y];
@@ -415,24 +424,47 @@ public class GridManager : MonoBehaviour
             CreateCheckpointBeacon(cpTile.transform);
         }
 
-        // 3. Generate a fresh guaranteed solvable route for this new wave!
+        // 3. Generate a safe corridor for the new wave and relocate bedrock obstacles safely
         lastGuaranteedPath = GenerateGuaranteedPath(startCoords, checkpointCoords, endCoords);
+        PlaceSafeImmutableObstacles(lastGuaranteedPath);
 
-        for (int i = 0; i < lastGuaranteedPath.Count - 1; i++)
+        // 4. Completely randomize ALL arrow directions and POWER / HAZARD tile types across the entire grid
+        for (int x = 0; x < width; x++)
         {
-            Vector2Int p = lastGuaranteedPath[i];
-            TileBlock t = allTiles[p.x, p.y];
-            if (t != null && !t.isStartTile && !t.isEndTile)
+            for (int y = 0; y < height; y++)
             {
-                t.SetDirection(GetDirectionFromTo(p, lastGuaranteedPath[i + 1]));
+                TileBlock t = allTiles[x, y];
+                if (t != null && !t.isStartTile && !t.isEndTile && !t.isImmutable)
+                {
+                    // Randomize Arrow Direction
+                    TileBlock.Direction randomDir = (TileBlock.Direction)Random.Range(0, 4);
+                    t.currentDirection = randomDir;
+
+                    // Randomize Power / Hazard Trap Properties
+                    TileProperty prop = t.GetComponent<TileProperty>();
+                    if (prop != null)
+                    {
+                        if (Random.value < hazardChance)
+                        {
+                            TileProperty.TileType randomHazard = (TileProperty.TileType)Random.Range(1, 10);
+                            prop.SetType(randomHazard);
+                        }
+                        else
+                        {
+                            prop.SetType(TileProperty.TileType.Normal);
+                        }
+                    }
+                }
             }
         }
 
-        // Scramble 2 tiles so the player has an intuitive puzzle for the new wave
-        ScramblePuzzleTiles(lastGuaranteedPath, 2);
-
-        // Play juicy cascading scramble animation across the grid
+        // 5. Play juicy cascading scramble animation across the entire grid
         PlayGridScrambleAnimation(checkpointCoords);
+
+        if (SideFogManager.Instance != null)
+        {
+            SideFogManager.Instance.UpdateBoardBounds(width * tileSpacing, height * tileSpacing);
+        }
 
         TracePath();
     }

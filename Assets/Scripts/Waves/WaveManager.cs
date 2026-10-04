@@ -253,7 +253,7 @@ public class WaveManager : MonoBehaviour
         // Return to 2D Edit Mode for pre-wave planning
         if (GameStageManager.Instance != null)
         {
-            GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D);
+            GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D, force: true);
         }
     }
 
@@ -272,7 +272,7 @@ public class WaveManager : MonoBehaviour
         if (gridManager == null) gridManager = FindFirstObjectByType<GridManager>();
         if (gridManager != null) gridManager.ShiftCheckpoint();
 
-        if (GameStageManager.Instance != null) GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D);
+        if (GameStageManager.Instance != null) GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D, force: true);
 
         OnCoreHealthChanged?.Invoke(currentDungeonCoreHP, maxDungeonCoreHP);
         OnWaveChanged?.Invoke(currentWave, 0);

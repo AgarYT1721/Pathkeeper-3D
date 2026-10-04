@@ -60,6 +60,17 @@ public class TrapShopManager : MonoBehaviour
     public bool TryMorphTile(TileBlock tile, TileProperty.TileType targetType)
     {
         if (tile == null) return false;
+
+        // Trap placement and grid morphing are strictly locked once in play mode
+        if (GameStageManager.Instance != null && GameStageManager.Instance.currentStage != GameStageManager.Stage.Edit2D)
+        {
+            return false;
+        }
+        if (WaveManager.Instance != null && WaveManager.Instance.currentState != WaveManager.WaveState.PreWavePlanning)
+        {
+            return false;
+        }
+
         if (tile.isImmutable || tile.isStartTile || tile.isEndTile || tile.isCheckpoint)
         {
             FloatingTextManager.SpawnStatus(tile.transform.position, "LOCKED TILE", FloatingTextManager.TextType.Physical);

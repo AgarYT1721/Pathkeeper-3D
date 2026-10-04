@@ -128,6 +128,21 @@ public class TileProperty : MonoBehaviour
 
     public Color GetBaseTypeColor()
     {
+        TileBlock block = GetComponent<TileBlock>();
+        if (block != null && block.isImmutable)
+        {
+            if (MapThemeManager.Instance != null)
+            {
+                switch (MapThemeManager.Instance.currentBiome)
+                {
+                    case MapThemeManager.MapBiome.DarkDungeon: return new Color(0.12f, 0.14f, 0.18f); // Deep obsidian dungeon bedrock
+                    case MapThemeManager.MapBiome.OpenPlains:  return new Color(0.42f, 0.45f, 0.50f); // Weathered limestone monolith
+                    case MapThemeManager.MapBiome.MoltenAbyss: return new Color(0.16f, 0.08f, 0.08f); // Scorched volcanic obsidian
+                }
+            }
+            return new Color(0.18f, 0.20f, 0.24f); // Dark monolithic bedrock granite
+        }
+
         switch (type)
         {
             case TileType.Burn:    return new Color(0.95f, 0.35f, 0.10f); // Magma / Lava Orange
@@ -139,7 +154,17 @@ public class TileProperty : MonoBehaviour
             case TileType.Static:  return new Color(0.95f, 0.82f, 0.15f); // Lightning Shock Yellow
             case TileType.Bleed:   return new Color(0.78f, 0.12f, 0.18f); // Crimson Bleed Red
             case TileType.Curse:   return new Color(0.55f, 0.22f, 0.85f); // Void Curse Violet
-            default:               return new Color(0.82f, 0.84f, 0.88f); // Clean Slate Gray Concrete
+            default:
+                if (MapThemeManager.Instance != null)
+                {
+                    switch (MapThemeManager.Instance.currentBiome)
+                    {
+                        case MapThemeManager.MapBiome.DarkDungeon: return new Color(0.24f, 0.26f, 0.30f); // Dark dungeon cobblestone
+                        case MapThemeManager.MapBiome.OpenPlains:  return new Color(0.85f, 0.88f, 0.92f); // Clean sunlit slate
+                        case MapThemeManager.MapBiome.MoltenAbyss: return new Color(0.20f, 0.16f, 0.18f); // Scorched volcanic rock
+                    }
+                }
+                return new Color(0.24f, 0.26f, 0.30f); // Dark dungeon slate
         }
     }
 
@@ -264,6 +289,13 @@ public class TileProperty : MonoBehaviour
 
     public void RefreshVisuals(bool isHighlighted)
     {
+        TileBlock block = GetComponent<TileBlock>();
+        if (block != null && block.isImmutable)
+        {
+            SetTileColor(new Color(0.18f, 0.20f, 0.24f));
+            return;
+        }
+
         if (isHighlighted)
         {
             Color pathGold = new Color(1f, 0.92f, 0.45f);

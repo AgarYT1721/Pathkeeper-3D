@@ -49,6 +49,11 @@ public class InGameHUD : MonoBehaviour
             GameObject shopObj = new GameObject("TrapShopManager");
             shopObj.AddComponent<TrapShopManager>();
         }
+        if (MapThemeManager.Instance == null)
+        {
+            GameObject themeObj = new GameObject("MapThemeManager");
+            themeObj.AddComponent<MapThemeManager>();
+        }
         SetBattleSpeed(1.0f);
     }
 
@@ -58,6 +63,15 @@ public class InGameHUD : MonoBehaviour
         if (InputHelper.GetFKeyDown())
         {
             CycleBattleSpeed();
+        }
+
+        // Map Biome Cycle Hotkey [M]
+        if (Input.GetKeyDown(KeyCode.M))
+        {
+            if (MapThemeManager.Instance != null)
+            {
+                MapThemeManager.Instance.CycleNextBiome();
+            }
         }
 
         // Trap Placement Hotkeys [1 - 9, 0, -] in Edit Stage
@@ -228,7 +242,17 @@ public class InGameHUD : MonoBehaviour
         string modeText = stage == GameStageManager.Stage.Edit2D
             ? "TOWER MASTER: 2D EDIT"
             : "DUNGEON INVASION: 2.5D ACTION";
-        GUI.Box(new Rect(padding, padding, 220, 34), modeText, headerStyle);
+        GUI.Box(new Rect(padding, padding, 210, 34), modeText, headerStyle);
+
+        // 1.5. TOP-LEFT: Map Theme Switcher [M]
+        string mapLabel = MapThemeManager.Instance != null ? MapThemeManager.Instance.GetBiomeDisplayName() + " [M]" : "🗺️ Map [M]";
+        if (GUI.Button(new Rect(padding + 218, padding, 185, 34), mapLabel, speedBtnStyle))
+        {
+            if (MapThemeManager.Instance != null)
+            {
+                MapThemeManager.Instance.CycleNextBiome();
+            }
+        }
 
         // 2. TOP-RIGHT 1: Battle Speed Toggle [1X / 2X / 3X]
         string speedLabel = $"▶▶ {currentSpeedMult:0.#}X [F]";
@@ -266,8 +290,8 @@ public class InGameHUD : MonoBehaviour
         }
         else
         {
-            string tips = "[Space / R] Return to 2D Edit Stage   |   [F] Fast-Forward Speed";
-            GUI.Label(new Rect(padding, Screen.height - 24, 500, 20), tips, tipsStyle);
+            string tips = "⚔️ WAVE IN PROGRESS   |   [F] Fast-Forward Speed   |   🔒 Editing Locked In Play Mode";
+            GUI.Label(new Rect(padding, Screen.height - 24, 700, 20), tips, tipsStyle);
         }
 
         // 8. BOTTOM-RIGHT: Action Deploy Button
@@ -285,13 +309,6 @@ public class InGameHUD : MonoBehaviour
                 if (GameStageManager.Instance != null) GameStageManager.Instance.SetStage(GameStageManager.Stage.Action25D);
             }
             GUI.enabled = true;
-        }
-        else
-        {
-            if (GUI.Button(new Rect(btnX, btnY, btnW, btnH), "↺ EDIT GRID (SPACE/R)", buttonStyle) && !isTransitioning)
-            {
-                if (GameStageManager.Instance != null) GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D);
-            }
         }
 
         // 9. TACTICAL INSPECTORS (Unit Hover & Trap Hover)

@@ -83,14 +83,14 @@ public class GameStageManager : MonoBehaviour
 
     private void Update()
     {
+        // Pressing Space deploys into 2.5D Action / Play Mode when in 2D Edit Stage.
+        // Once already in play mode (Action25D), Space will NOT return to 2D edit mode.
         if (InputHelper.GetSpaceKeyDown())
         {
-            ToggleStage();
-        }
-
-        if (InputHelper.GetRKeyDown() && currentStage == Stage.Action25D)
-        {
-            SetStage(Stage.Edit2D);
+            if (currentStage == Stage.Edit2D)
+            {
+                SetStage(Stage.Action25D);
+            }
         }
     }
 
@@ -98,19 +98,32 @@ public class GameStageManager : MonoBehaviour
     {
         if (isTransitioning) return;
 
-        if (currentStage == Stage.Edit2D) SetStage(Stage.Action25D);
-        else SetStage(Stage.Edit2D);
+        // Only transition from 2D Edit to 2.5D Action. Once played, manual return to 2D is locked.
+        if (currentStage == Stage.Edit2D)
+        {
+            SetStage(Stage.Action25D);
+        }
     }
 
-    public void SetStage(Stage newStage)
+    public void SetStage(Stage newStage, bool force = false)
     {
         if (isTransitioning) return;
+        if (newStage == currentStage && !force) return;
 
         if (newStage == Stage.Action25D)
         {
             if (gridManager != null && !gridManager.isPathValid)
             {
                 Debug.LogWarning("[GameStageManager] Cannot deploy: Path to goal is incomplete!");
+                return;
+            }
+        }
+        else if (newStage == Stage.Edit2D && !force)
+        {
+            // Once in play mode, manual editing is locked until wave concludes
+            if (currentStage == Stage.Action25D)
+            {
+                Debug.LogWarning("[GameStageManager] Cannot return to 2D Edit Mode while in play mode!");
                 return;
             }
         }
