@@ -120,6 +120,8 @@ public class TileBlock : MonoBehaviour
             p.y = 0f;
             transform.position = p;
         }
+        TileProperty properties = GetComponent<TileProperty>();
+        if (properties != null) properties.ApplyHazardVisuals();
     }
 
     public void SetDirection(Direction newDir)

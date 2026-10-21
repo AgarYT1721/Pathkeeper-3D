@@ -205,46 +205,14 @@ public class TileProperty : MonoBehaviour
             starBadgeObj = null;
         }
 
+        // Teaser-inspired surfaces follow the existing hazard state and upgrades.
+        TeaserHazardVisuals teaser = GetComponent<TeaserHazardVisuals>();
+        if (teaser == null) teaser = gameObject.AddComponent<TeaserHazardVisuals>();
+        teaser.Apply(type, upgradeLevel);
+
         // 3. Create top-face hazard visual indicator if not a normal tile
         if (type != TileType.Normal && type != TileType.Upgrade)
         {
-            hazardDecalObj = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            hazardDecalObj.name = $"HazardDecal_{type}";
-            Destroy(hazardDecalObj.GetComponent<Collider>());
-            hazardDecalObj.transform.SetParent(transform, false);
-            hazardDecalObj.transform.localPosition = new Vector3(0f, 0.505f, 0f);
-            hazardDecalObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            hazardDecalObj.transform.localScale = new Vector3(0.82f, 0.82f, 1f);
-
-            Renderer decalR = hazardDecalObj.GetComponent<Renderer>();
-            if (decalR != null)
-            {
-                Material decalMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                if (decalMat.shader == null) decalMat = new Material(Shader.Find("Unlit/Color"));
-
-                Color decalColor = GetBaseTypeColor();
-                decalColor.a = 0.55f;
-                decalMat.color = decalColor;
-                decalR.material = decalMat;
-            }
-
-            // Magma special light glow
-            if (type == TileType.Burn)
-            {
-                GameObject lightObj = new GameObject("MagmaGlow");
-                lightObj.transform.SetParent(transform, false);
-                lightObj.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-
-                Light ptLight = lightObj.AddComponent<Light>();
-                ptLight.type = LightType.Point;
-                ptLight.color = new Color(1f, 0.45f, 0.1f);
-                ptLight.range = 2.5f + (upgradeLevel * 0.5f);
-                ptLight.intensity = 1.2f + (upgradeLevel * 0.4f);
-
-                lightObj.AddComponent<LightFlicker>();
-                currentVFX = lightObj;
-            }
-
             // 4. Create High-Visibility Floating 3D Star Badge (Lv2: ★, Lv3: ★★)
             if (upgradeLevel > 1)
             {
@@ -293,17 +261,33 @@ public class TileProperty : MonoBehaviour
         if (block != null && block.isImmutable)
         {
             SetTileColor(new Color(0.18f, 0.20f, 0.24f));
+            if (blockRenderer != null) {
+                var properties = new MaterialPropertyBlock();blockRenderer.GetPropertyBlock(properties);
+                properties.SetFloat("_PathHighlight", 0f);blockRenderer.SetPropertyBlock(properties);
+            }
             return;
         }
 
-        if (isHighlighted)
+        SetTileColor(GetBaseTypeColor());
+        if (blockRenderer != null)
         {
-            Color pathGold = new Color(1f, 0.92f, 0.45f);
-            SetTileColor(Color.Lerp(GetBaseTypeColor(), pathGold, 0.65f));
+            var properties = new MaterialPropertyBlock();
+            blockRenderer.GetPropertyBlock(properties);
+            properties.SetFloat("_PathHighlight", isHighlighted ? 1f : 0f);
+            blockRenderer.SetPropertyBlock(properties);
         }
-        else
+        Transform arrow = transform.Find("Arrow");
+        if (arrow == null) arrow = transform.Find("Triangle");
+        if (arrow != null)
         {
-            SetTileColor(GetBaseTypeColor());
+            Renderer marker = arrow.GetComponent<Renderer>();
+            if (marker != null)
+            {
+                var properties = new MaterialPropertyBlock();
+                marker.GetPropertyBlock(properties);
+                properties.SetColor("_BaseColor", isHighlighted ? new Color(1.4f, .9f, .35f) : new Color(.7f, .75f, .8f));
+                marker.SetPropertyBlock(properties);
+            }
         }
     }
 }

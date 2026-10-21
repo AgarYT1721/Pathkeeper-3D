@@ -49,3 +49,21 @@ ExportedObj/
 sysinfo.txt
 .DS_Store
 Thumbs.db
+
+# Documents, Research & NDA Papers
+*.docx
+~$*.docx
+*.pdf
+
+# Music generation & audio exports
+Music_Exports/
+*.mid
+*.midi
+!/[Aa]ssets/**/*.mp3
+!/[Aa]ssets/**/*.wav
+!/[Aa]ssets/**/*.ogg
+
+# Python scripts
+*.py
+__pycache__/
+
