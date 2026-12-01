@@ -420,7 +420,7 @@ public class GridManager : MonoBehaviour
         if (cpTile != null)
         {
             cpTile.isCheckpoint = true;
-            if (cpTile.isImmutable) cpTile.isImmutable = false; // Checkpoint cannot be an obstacle
+            if (cpTile.isImmutable) cpTile.isImmutable = true; // Checkpoint cannot be an obstacle
             CreateCheckpointBeacon(cpTile.transform);
         }
 

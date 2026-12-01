@@ -37,6 +37,7 @@ public class Enemy : MonoBehaviour
 
     private Vector3 lastPosition;
     private bool isDying = false;
+    private float firstDamageTimestamp = -1f;
 
     private EnemyPathFinding pathfindingScript;
     private HealthBar healthBar;
@@ -223,6 +224,10 @@ public class Enemy : MonoBehaviour
                 hasTriggeredSpecial = true;
                 targetToHeal.CleanseStatusEffects();
                 targetToHeal.Heal(40f);
+                if (CombatAnalyticsManager.Instance != null)
+                {
+                    CombatAnalyticsManager.Instance.RecordSpecialAbility($"✝ Priest cast CLEANSING AURA on {targetToHeal.currentClass} (+40 HP & purged debuffs)");
+                }
                 StartCoroutine(AbilityPulseRoutine(new Color(1f, 0.95f, 0.4f, 1f)));
             }
             else
@@ -252,6 +257,10 @@ public class Enemy : MonoBehaviour
                 }
             }
 
+            if (CombatAnalyticsManager.Instance != null)
+            {
+                CombatAnalyticsManager.Instance.RecordSpecialAbility("🎵 Supporter Bard cast INSPIRATIONAL BUFF on party!");
+            }
             StartCoroutine(AbilityPulseRoutine(new Color(0.9f, 0.4f, 1f, 1f)));
         }
 
@@ -263,6 +272,10 @@ public class Enemy : MonoBehaviour
                 hasTriggeredSpecial = true;
                 CleanseStatusEffects();
                 Heal(maxHP, "LAY ON HANDS! 👑");
+                if (CombatAnalyticsManager.Instance != null)
+                {
+                    CombatAnalyticsManager.Instance.RecordSpecialAbility("👑 PALADIN CHAMPION TRIGGERED LAY ON HANDS (+350 HP FULL HEAL)!");
+                }
                 StartCoroutine(AbilityPulseRoutine(new Color(1f, 0.85f, 0.2f, 1f)));
             }
         }
@@ -417,9 +430,20 @@ public class Enemy : MonoBehaviour
     public void TakeDamage(float incomingDamage, bool isStatusEffect, FloatingTextManager.TextType damageType = FloatingTextManager.TextType.Physical)
     {
         if (isDying) return;
+        if (firstDamageTimestamp < 0f) firstDamageTimestamp = Time.time;
 
         float finalDamage = incomingDamage;
-        if (!isStatusEffect) finalDamage = incomingDamage * (1f - armorPercent);
+        float mitigatedArmor = 0f;
+        if (!isStatusEffect)
+        {
+            mitigatedArmor = incomingDamage * armorPercent;
+            finalDamage = incomingDamage - mitigatedArmor;
+        }
+
+        if (CombatAnalyticsManager.Instance != null)
+        {
+            CombatAnalyticsManager.Instance.RecordDamage(damageType, finalDamage, mitigatedArmor, currentClass);
+        }
 
         currentHP -= finalDamage;
 
@@ -460,6 +484,10 @@ public class Enemy : MonoBehaviour
             case EnemyClass.Supporter: dpReward = 35; break;
             case EnemyClass.Paladin: dpReward = 100; break;
         }
+
+        float ttk = firstDamageTimestamp >= 0f ? (Time.time - firstDamageTimestamp) : 0.5f;
+        if (LeaderboardManager.Instance != null) LeaderboardManager.Instance.RecordEnemyKillTTK(ttk);
+        if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.RecordEnemyKill(currentClass, ttk);
 
         if (EconomyManager.Instance != null) EconomyManager.Instance.AddDP(dpReward);
         if (WaveManager.Instance != null) WaveManager.Instance.OnEnemyDefeated(this);

@@ -60,6 +60,12 @@ public class WaveManager : MonoBehaviour
         currentState = WaveState.WaveInProgress;
         OnWaveStateChanged?.Invoke(currentState);
 
+        GridManager gm = FindFirstObjectByType<GridManager>();
+        if (CombatAnalyticsManager.Instance != null && gm != null)
+        {
+            CombatAnalyticsManager.Instance.RecordPathDeployed(gm.currentPathTiles.Count);
+        }
+
         List<Enemy.EnemyClass> waveRoster = GetRosterForWave(currentWave);
         enemiesRemainingInWave = waveRoster.Count;
         OnWaveChanged?.Invoke(currentWave, enemiesRemainingInWave);
@@ -197,10 +203,16 @@ public class WaveManager : MonoBehaviour
         currentDungeonCoreHP = Mathf.Max(0, currentDungeonCoreHP - damage);
         OnCoreHealthChanged?.Invoke(currentDungeonCoreHP, maxDungeonCoreHP);
 
+        if (CombatAnalyticsManager.Instance != null)
+        {
+            CombatAnalyticsManager.Instance.RecordCoreDamage(damage, currentDungeonCoreHP);
+        }
+
         if (currentDungeonCoreHP <= 0)
         {
             currentState = WaveState.GameOverDefeat;
             OnWaveStateChanged?.Invoke(currentState);
+            if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.ExportTelemetryToCSV("Campaign Defeat");
             Debug.LogError("[Tower Master] The Dungeon Core has been destroyed! Adventurers prevail!");
         }
     }
@@ -220,6 +232,7 @@ public class WaveManager : MonoBehaviour
             {
                 currentState = WaveState.CampaignComplete;
                 OnWaveStateChanged?.Invoke(currentState);
+                if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.ExportTelemetryToCSV("Campaign Victory");
                 Debug.Log("[Tower Master] Victory! All adventuring parties annihilated! The Dungeon is secure!");
             }
         }
@@ -264,6 +277,8 @@ public class WaveManager : MonoBehaviour
         currentState = WaveState.PreWavePlanning;
 
         if (EconomyManager.Instance != null) EconomyManager.Instance.ResetEconomy();
+        if (LeaderboardManager.Instance != null) LeaderboardManager.Instance.ResetRunTelemetry();
+        if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.ResetCombatAnalytics();
 
         // Clear active enemies
         Enemy[] enemies = FindObjectsByType<Enemy>(FindObjectsSortMode.None);

@@ -66,6 +66,7 @@ public class EconomyManager : MonoBehaviour
         if (currentDP >= amount)
         {
             currentDP -= amount;
+            if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.RecordDPSpent(amount);
             Debug.Log($"[Tower Master] Spent {amount} DP. Remaining DP: {currentDP}");
             OnDPChanged?.Invoke(currentDP);
             return true;
@@ -81,6 +82,7 @@ public class EconomyManager : MonoBehaviour
     public void AddDP(int amount)
     {
         currentDP += amount;
+        if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.RecordDPEarned(amount);
         Debug.Log($"[Tower Master] Gained +{amount} DP! Total DP: {currentDP}");
         OnDPChanged?.Invoke(currentDP);
     }

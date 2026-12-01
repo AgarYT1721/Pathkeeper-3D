@@ -54,10 +54,12 @@ public class SelectionManager : MonoBehaviour
             {
                 if (TrapShopManager.Instance != null && TrapShopManager.Instance.activePlacingTrap != TileProperty.TileType.Normal)
                 {
+                    if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.RecordTileMorph(TrapShopManager.Instance.activePlacingTrap.ToString());
                     TrapShopManager.Instance.TryMorphTile(tileUnderCursor, TrapShopManager.Instance.activePlacingTrap);
                 }
                 else
                 {
+                    if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.RecordTileRotation();
                     tileUnderCursor.RotateTile();
                 }
             }
@@ -160,6 +162,7 @@ public class SelectionManager : MonoBehaviour
                 TileProperty propA = firstSelected.GetComponent<TileProperty>();
                 if (propA != null) propA.SetTileColor(propA.GetBaseTypeColor());
 
+                if (CombatAnalyticsManager.Instance != null) CombatAnalyticsManager.Instance.RecordTileSwap();
                 gridManager.SwapTiles(firstSelected, clickedTile);
             }
             firstSelected = null;
