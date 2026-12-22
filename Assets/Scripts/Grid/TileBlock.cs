@@ -105,13 +105,14 @@ public class TileBlock : MonoBehaviour
             hoverIndicator.SetActive(false);
         }
 
-        // Extrude the tile itself as a seamless solid stone column
+        // Extrude the tile itself as a tall, unmistakable fortified stone monolith
         if (immutable)
         {
-            transform.localScale = new Vector3(1.0f, 1.4f, 1.0f);
+            transform.localScale = new Vector3(1.0f, 1.85f, 1.0f);
             Vector3 p = transform.position;
-            p.y = 0.525f;
+            p.y = 0.75f;
             transform.position = p;
+            EnsureWallVisualCap(true);
         }
         else
         {
@@ -119,9 +120,92 @@ public class TileBlock : MonoBehaviour
             Vector3 p = transform.position;
             p.y = 0f;
             transform.position = p;
+            EnsureWallVisualCap(false);
         }
         TileProperty properties = GetComponent<TileProperty>();
         if (properties != null) properties.ApplyHazardVisuals();
+    }
+
+    private static Material cachedWallPlateMat;
+    private static Material cachedWallRimMat;
+
+    private void EnsureWallVisualCap(bool visible)
+    {
+        Transform existing = transform.Find("WallVisualCap");
+        if (!visible)
+        {
+            if (existing != null) existing.gameObject.SetActive(false);
+            return;
+        }
+
+        if (existing != null)
+        {
+            existing.gameObject.SetActive(true);
+            return;
+        }
+
+        if (cachedWallPlateMat == null)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Lit");
+            if (s == null) s = Shader.Find("Standard");
+            cachedWallPlateMat = new Material(s);
+            Color basalt = new Color(0.11f, 0.125f, 0.16f, 1f); // Sculpted dark obsidian basalt
+            cachedWallPlateMat.color = basalt;
+            if (cachedWallPlateMat.HasProperty("_BaseColor")) cachedWallPlateMat.SetColor("_BaseColor", basalt);
+            if (cachedWallPlateMat.HasProperty("_Metallic")) cachedWallPlateMat.SetFloat("_Metallic", 0.15f);
+            if (cachedWallPlateMat.HasProperty("_Smoothness")) cachedWallPlateMat.SetFloat("_Smoothness", 0.35f);
+        }
+
+        if (cachedWallRimMat == null)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Lit");
+            if (s == null) s = Shader.Find("Standard");
+            cachedWallRimMat = new Material(s);
+            Color trimStone = new Color(0.28f, 0.31f, 0.37f, 1f); // Forged iron-slate battlement trim
+            cachedWallRimMat.color = trimStone;
+            if (cachedWallRimMat.HasProperty("_BaseColor")) cachedWallRimMat.SetColor("_BaseColor", trimStone);
+            if (cachedWallRimMat.HasProperty("_Metallic")) cachedWallRimMat.SetFloat("_Metallic", 0.45f);
+            if (cachedWallRimMat.HasProperty("_Smoothness")) cachedWallRimMat.SetFloat("_Smoothness", 0.55f);
+        }
+
+        // Parent container sitting flush on top of the extruded stone monolith
+        GameObject capRoot = new GameObject("WallVisualCap");
+        capRoot.transform.SetParent(transform, false);
+        capRoot.transform.localPosition = new Vector3(0f, 0.501f, 0f);
+        capRoot.transform.localRotation = Quaternion.identity;
+        capRoot.transform.localScale = new Vector3(1f, 1f / 1.85f, 1f);
+
+        // 1. Stepped Dark Basalt Plinth Cap (catches directional light & casts crisp bevel shadow)
+        CreateWallPart(capRoot.transform, "BasaltPlinth", new Vector3(0f, 0.04f, 0f), new Vector3(0.92f, 0.08f, 0.92f), Vector3.zero, cachedWallPlateMat);
+        CreateWallPart(capRoot.transform, "InnerCrown",   new Vector3(0f, 0.095f, 0f), new Vector3(0.68f, 0.05f, 0.68f), Vector3.zero, cachedWallRimMat);
+
+        // 2. 4 Sculpted Corner Battlements (medieval stone fortress merlons—reads unmistakably as a solid wall)
+        float cornerOff = 0.37f;
+        Vector3 merlonScale = new Vector3(0.22f, 0.18f, 0.22f);
+        CreateWallPart(capRoot.transform, "BattlementNW", new Vector3(-cornerOff, 0.13f,  cornerOff), merlonScale, Vector3.zero, cachedWallRimMat);
+        CreateWallPart(capRoot.transform, "BattlementNE", new Vector3( cornerOff, 0.13f,  cornerOff), merlonScale, Vector3.zero, cachedWallRimMat);
+        CreateWallPart(capRoot.transform, "BattlementSW", new Vector3(-cornerOff, 0.13f, -cornerOff), merlonScale, Vector3.zero, cachedWallRimMat);
+        CreateWallPart(capRoot.transform, "BattlementSE", new Vector3( cornerOff, 0.13f, -cornerOff), merlonScale, Vector3.zero, cachedWallRimMat);
+    }
+
+    private static void CreateWallPart(Transform parent, string name, Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)
+    {
+        GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        part.name = name;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = localPos;
+        part.transform.localScale = localScale;
+        part.transform.localEulerAngles = localEuler;
+
+        Collider col = part.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+
+        Renderer r = part.GetComponent<Renderer>();
+        if (r != null)
+        {
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        }
     }
 
     public void SetDirection(Direction newDir)

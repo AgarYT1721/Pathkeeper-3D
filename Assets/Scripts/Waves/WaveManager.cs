@@ -48,6 +48,25 @@ public class WaveManager : MonoBehaviour
     {
         gridManager = FindFirstObjectByType<GridManager>();
         enemySpawner = FindFirstObjectByType<EnemySpawner>();
+        StartCoroutine(PopulateStagingAfterGridReady());
+    }
+
+    private IEnumerator PopulateStagingAfterGridReady()
+    {
+        yield return null; // Wait 1 frame for GridManager to finish building tiles
+        RefreshEnemyStagingPlatform();
+        if (DungeonVaultPlatform.Instance != null)
+        {
+            DungeonVaultPlatform.Instance.EnsureBuilt();
+        }
+    }
+
+    public void RefreshEnemyStagingPlatform()
+    {
+        if (EnemyStagingPlatform.Instance != null)
+        {
+            EnemyStagingPlatform.Instance.PopulateForWave(GetRosterForWave(currentWave));
+        }
     }
 
     public void StartCurrentWave()
@@ -126,41 +145,38 @@ public class WaveManager : MonoBehaviour
         if (gridManager == null) gridManager = FindFirstObjectByType<GridManager>();
         if (gridManager == null || gridManager.currentPathWorldPositions == null || gridManager.currentPathWorldPositions.Count == 0) return;
 
+        if (EnemyStagingPlatform.Instance != null)
+        {
+            EnemyStagingPlatform.Instance.ConsumeNextStagedEnemy();
+        }
+
         Vector3 spawnPos = gridManager.currentPathWorldPositions[0];
 
         // Create 2D Billboard Character Sprite in 3D (Arknights 2.5D Chibi)
         GameObject enemy = new GameObject($"Enemy_{enemyClass}");
         enemy.transform.position = spawnPos;
 
-        // 1. Upright 2D Billboard Sprite
-        GameObject spriteObj = new GameObject("Sprite");
-        spriteObj.transform.SetParent(enemy.transform, false);
-        spriteObj.transform.localPosition = new Vector3(0f, 0.05f, 0f);
-        spriteObj.transform.localScale = Vector3.one * 1.5f;
-
-        SpriteRenderer sr = spriteObj.AddComponent<SpriteRenderer>();
-        sr.sortingOrder = 5;
-        sr.sprite = EnemySpawner.GenerateChibiSprite(enemyClass);
-
-        spriteObj.AddComponent<Billboard>();
-
-        // 2. Drop Shadow Oval
-        GameObject shadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        shadow.name = "DropShadow";
-        Destroy(shadow.GetComponent<Collider>());
-        shadow.transform.SetParent(enemy.transform, false);
-        shadow.transform.localPosition = new Vector3(0f, 0.01f, 0f);
-        shadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        shadow.transform.localScale = new Vector3(0.55f, 0.35f, 1f);
-
-        Renderer shadowR = shadow.GetComponent<Renderer>();
-        if (shadowR != null)
+        // 1. Visual Character Rig (2D Puppet Rig for Swordsman/Tanker/Rogue, Billboard Chibi for remaining classes)
+        if (SwordsmanPuppetRig.HasPuppetRig(enemyClass))
         {
-            Material shadowMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            if (shadowMat.shader == null) shadowMat = new Material(Shader.Find("Unlit/Color"));
-            shadowMat.color = new Color(0f, 0f, 0f, 0.45f);
-            shadowR.material = shadowMat;
+            SwordsmanPuppetRig.AttachTo(enemy, enemyClass, walking: true, addBillboard: false);
         }
+        else
+        {
+            GameObject spriteObj = new GameObject("Sprite");
+            spriteObj.transform.SetParent(enemy.transform, false);
+            spriteObj.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            spriteObj.transform.localScale = Vector3.one * 1.5f;
+
+            SpriteRenderer sr = spriteObj.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = 5;
+            sr.sprite = EnemySpawner.GenerateChibiSprite(enemyClass);
+
+            spriteObj.AddComponent<Billboard>();
+        }
+
+        // 2. Soft Feathered Oval Ground Shadow
+        SwordsmanPuppetRig.CreateSoftOvalShadow(enemy.transform, 0.68f, 0.36f);
 
         // 3. Collision & Physics
         SphereCollider sc = enemy.AddComponent<SphereCollider>();
@@ -268,6 +284,8 @@ public class WaveManager : MonoBehaviour
         {
             GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D, force: true);
         }
+
+        RefreshEnemyStagingPlatform();
     }
 
     public void RestartCampaign()
@@ -288,6 +306,8 @@ public class WaveManager : MonoBehaviour
         if (gridManager != null) gridManager.ShiftCheckpoint();
 
         if (GameStageManager.Instance != null) GameStageManager.Instance.SetStage(GameStageManager.Stage.Edit2D, force: true);
+
+        RefreshEnemyStagingPlatform();
 
         OnCoreHealthChanged?.Invoke(currentDungeonCoreHP, maxDungeonCoreHP);
         OnWaveChanged?.Invoke(currentWave, 0);

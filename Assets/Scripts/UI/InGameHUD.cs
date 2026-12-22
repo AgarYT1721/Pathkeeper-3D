@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -50,6 +51,15 @@ public class InGameHUD : MonoBehaviour
     private Texture2D btnTexActive;
     private Texture2D modalTex;
     private Texture2D cardTex;
+    private Texture2D darkBadgeTex;
+    private Texture2D selectedBorderTex;
+    private Texture2D stoneDockVerticalTex;
+    private Dictionary<TileProperty.TileType, Texture2D> trapIcons;
+    private GUIStyle hotkeyBadgeStyle;
+    private GUIStyle slotLabelStyle;
+    private GUIStyle slotCostStyle;
+    private GUIStyle slotFallbackIconStyle;
+    private GUIStyle arsenalTitleStyle;
 
     void Start()
     {
@@ -366,40 +376,173 @@ public class InGameHUD : MonoBehaviour
         }
     }
 
+    private void EnsureTrapIconsLoaded()
+    {
+        if (trapIcons != null) return;
+
+        trapIcons = new Dictionary<TileProperty.TileType, Texture2D>();
+        TryLoadTrapIcon(TileProperty.TileType.Normal, "TrapIcons/Rotate");
+        TryLoadTrapIcon(TileProperty.TileType.Upgrade, "TrapIcons/Upgrade");
+        TryLoadTrapIcon(TileProperty.TileType.Burn, "TrapIcons/Burn");
+        TryLoadTrapIcon(TileProperty.TileType.Poison, "TrapIcons/Poison");
+        TryLoadTrapIcon(TileProperty.TileType.Freeze, "TrapIcons/Freeze");
+        TryLoadTrapIcon(TileProperty.TileType.Bleed, "TrapIcons/Bleed");
+        TryLoadTrapIcon(TileProperty.TileType.Curse, "TrapIcons/Curse");
+        TryLoadTrapIcon(TileProperty.TileType.Static, "TrapIcons/Static");
+        TryLoadTrapIcon(TileProperty.TileType.Pitfall, "TrapIcons/Pitfall");
+
+        darkBadgeTex = MakeTex(2, 2, new Color(0.05f, 0.06f, 0.09f, 0.86f));
+        selectedBorderTex = MakeTex(2, 2, new Color(0.96f, 0.72f, 0.16f, 1f));
+        stoneDockVerticalTex = Resources.Load<Texture2D>("UI/StoneDockVertical");
+
+        arsenalTitleStyle = new GUIStyle(GUI.skin.label);
+        arsenalTitleStyle.fontSize = 12;
+        arsenalTitleStyle.fontStyle = FontStyle.Bold;
+        arsenalTitleStyle.alignment = TextAnchor.MiddleCenter;
+        arsenalTitleStyle.normal.textColor = new Color(0.95f, 0.82f, 0.38f);
+
+        hotkeyBadgeStyle = new GUIStyle(GUI.skin.label);
+        hotkeyBadgeStyle.fontSize = 10;
+        hotkeyBadgeStyle.fontStyle = FontStyle.Bold;
+        hotkeyBadgeStyle.alignment = TextAnchor.MiddleCenter;
+        hotkeyBadgeStyle.normal.textColor = new Color(0.95f, 0.96f, 1f);
+        hotkeyBadgeStyle.normal.background = darkBadgeTex;
+
+        slotLabelStyle = new GUIStyle(GUI.skin.label);
+        slotLabelStyle.fontSize = 9;
+        slotLabelStyle.fontStyle = FontStyle.Bold;
+        slotLabelStyle.alignment = TextAnchor.MiddleCenter;
+        slotLabelStyle.normal.textColor = Color.white;
+
+        slotCostStyle = new GUIStyle(GUI.skin.label);
+        slotCostStyle.fontSize = 9;
+        slotCostStyle.fontStyle = FontStyle.Bold;
+        slotCostStyle.alignment = TextAnchor.MiddleCenter;
+        slotCostStyle.normal.textColor = new Color(0.75f, 0.88f, 1f);
+
+        slotFallbackIconStyle = new GUIStyle(GUI.skin.label);
+        slotFallbackIconStyle.fontSize = 20;
+        slotFallbackIconStyle.alignment = TextAnchor.MiddleCenter;
+        slotFallbackIconStyle.normal.textColor = Color.white;
+    }
+
+    private void TryLoadTrapIcon(TileProperty.TileType type, string resourcePath)
+    {
+        Texture2D tex = Resources.Load<Texture2D>(resourcePath);
+        if (tex != null)
+        {
+            trapIcons[type] = tex;
+        }
+    }
+
     private void RenderTrapPlacementToolbar()
     {
         if (TrapShopManager.Instance == null) return;
+        EnsureTrapIconsLoaded();
 
         TileProperty.TileType active = TrapShopManager.Instance.activePlacingTrap;
 
-        (string label, TileProperty.TileType type)[] traps = new[]
+        (string hotkey, string name, string cost, string fallbackGlyph, TileProperty.TileType type)[] traps = new[]
         {
-            ("1.🔄 ROTATE", TileProperty.TileType.Normal),
-            ("2.⭐ UPGRADE\n25-40 DP", TileProperty.TileType.Upgrade),
-            ("3.🗡️ SPIKE\n20 DP", TileProperty.TileType.Spike),
-            ("4.🔥 BURN\n25 DP", TileProperty.TileType.Burn),
-            ("5.☠️ POISON\n25 DP", TileProperty.TileType.Poison),
-            ("6.❄️ FREEZE\n30 DP", TileProperty.TileType.Freeze),
-            ("7.🕸️ SLOW\n20 DP", TileProperty.TileType.Slow),
-            ("8.🩸 BLEED\n25 DP", TileProperty.TileType.Bleed),
-            ("9.🔮 CURSE\n35 DP", TileProperty.TileType.Curse),
-            ("0.⚡ STATIC\n20 DP", TileProperty.TileType.Static),
-            ("-.🕳️ PITFALL\n50 DP", TileProperty.TileType.Pitfall)
+            ("1", "ROTATE",  "FREE",    "🔄", TileProperty.TileType.Normal),
+            ("2", "UPGRADE", "25-40DP", "⭐", TileProperty.TileType.Upgrade),
+            ("3", "SPIKE",   "20 DP",   "🗡️", TileProperty.TileType.Spike),
+            ("4", "BURN",    "25 DP",   "🔥", TileProperty.TileType.Burn),
+            ("5", "POISON",  "25 DP",   "☠️", TileProperty.TileType.Poison),
+            ("6", "FREEZE",  "30 DP",   "❄️", TileProperty.TileType.Freeze),
+            ("7", "SLOW",    "20 DP",   "🕸️", TileProperty.TileType.Slow),
+            ("8", "BLEED",   "25 DP",   "🩸", TileProperty.TileType.Bleed),
+            ("9", "CURSE",   "35 DP",   "🔮", TileProperty.TileType.Curse),
+            ("0", "STATIC",  "20 DP",   "⚡", TileProperty.TileType.Static),
+            ("-", "PITFALL", "50 DP",   "🕳️", TileProperty.TileType.Pitfall)
         };
 
-        int barW = traps.Length * 76;
-        float startX = (Screen.width - barW) / 2f - 85f;
-        float startY = Screen.height - 75f;
+        // Right-side Stone Command Panel (sized so title & all 11 cards sit strictly inside the dark obsidian interior)
+        int cols = 3;
+        float slotW = 58f;
+        float slotH = 68f;
+        float gapX = 5f;
+        float gapY = 6f;
+
+        float gridW = cols * slotW + (cols - 1) * gapX; // 184px (comfortably inside ~198px dark interior)
+        float panelW = 286f;
+        float panelH = 448f;
+        float panelX = Screen.width - panelW - 8f;
+        float panelY = Mathf.Clamp((Screen.height - panelH) * 0.5f - 12f, 48f, Screen.height - panelH - 64f);
+
+        Rect panelRect = new Rect(panelX, panelY, panelW, panelH);
+
+        // Draw hand-drawn cracked stone container frame
+        if (stoneDockVerticalTex != null)
+        {
+            GUI.DrawTexture(panelRect, stoneDockVerticalTex, ScaleMode.StretchToFill);
+        }
+        else
+        {
+            GUI.Box(panelRect, "", inspectorCardStyle);
+        }
+
+        // Panel Header strictly inside the dark obsidian interior (below top rocky border)
+        GUI.Label(new Rect(panelRect.x + 48f, panelRect.y + 52f, panelRect.width - 96f, 20f), "⚒  TRAP ARSENAL", arsenalTitleStyle);
+
+        float gridStartX = panelRect.x + (panelRect.width - gridW) * 0.5f;
+        float gridStartY = panelRect.y + 78f;
+
+        int totalRows = Mathf.CeilToInt((float)traps.Length / cols);
 
         for (int i = 0; i < traps.Length; i++)
         {
-            bool isSelected = (active == traps[i].type);
-            GUIStyle s = isSelected ? activeTrapBtnStyle : inactiveTrapBtnStyle;
+            var item = traps[i];
+            int row = i / cols;
+            int col = i % cols;
 
-            if (GUI.Button(new Rect(startX + (i * 77), startY, 75, 44), traps[i].label, s))
+            // Center the final row nicely if it has fewer than 3 items (e.g. Static & Pitfall)
+            int itemsInThisRow = (row == totalRows - 1) ? (traps.Length - row * cols) : cols;
+            float rowOffsetX = (itemsInThisRow < cols)
+                ? (gridW - (itemsInThisRow * slotW + (itemsInThisRow - 1) * gapX)) * 0.5f
+                : 0f;
+
+            float sx = gridStartX + rowOffsetX + col * (slotW + gapX);
+            float sy = gridStartY + row * (slotH + gapY);
+
+            bool isSelected = (active == item.type);
+            Rect slotRect = new Rect(sx, sy, slotW, slotH);
+
+            // Outer selection highlight frame
+            if (isSelected)
             {
-                TrapShopManager.Instance.activePlacingTrap = traps[i].type;
+                GUI.DrawTexture(new Rect(slotRect.x - 2f, slotRect.y - 2f, slotRect.width + 4f, slotRect.height + 4f), selectedBorderTex);
             }
+
+            // Clickable slot background
+            GUIStyle bgStyle = isSelected ? activeTrapBtnStyle : inactiveTrapBtnStyle;
+            if (GUI.Button(slotRect, "", bgStyle))
+            {
+                TrapShopManager.Instance.activePlacingTrap = item.type;
+            }
+
+            // Icon area (top 39px, cleanly above the 24px footer)
+            Rect iconRect = new Rect(slotRect.x + 3f, slotRect.y + 3f, slotRect.width - 6f, 39f);
+            if (trapIcons.TryGetValue(item.type, out Texture2D iconTex) && iconTex != null)
+            {
+                GUI.DrawTexture(iconRect, iconTex, ScaleMode.ScaleAndCrop);
+            }
+            else
+            {
+                GUI.Label(iconRect, item.fallbackGlyph, slotFallbackIconStyle);
+            }
+
+            // Hotkey pill in top-left corner
+            Rect badgeRect = new Rect(slotRect.x + 3f, slotRect.y + 3f, 17f, 15f);
+            GUI.Label(badgeRect, item.hotkey, hotkeyBadgeStyle);
+
+            // Bottom dark footer strip for Name & DP Cost (always legible)
+            Rect footerRect = new Rect(slotRect.x + 2f, slotRect.y + slotRect.height - 24f, slotRect.width - 4f, 22f);
+            GUI.DrawTexture(footerRect, darkBadgeTex);
+
+            slotLabelStyle.normal.textColor = isSelected ? new Color(1f, 0.88f, 0.35f) : Color.white;
+            GUI.Label(new Rect(footerRect.x, footerRect.y, footerRect.width, 12f), item.name, slotLabelStyle);
+            GUI.Label(new Rect(footerRect.x, footerRect.y + 10f, footerRect.width, 12f), item.cost, slotCostStyle);
         }
     }
 
@@ -456,8 +599,8 @@ public class InGameHUD : MonoBehaviour
             {
                 float cw = 290;
                 float ch = 90;
-                float cx = Screen.width - cw - 12;
-                float cy = Screen.height - ch - 80;
+                float cx = 12;
+                float cy = 54;
 
                 GUI.Box(new Rect(cx, cy, cw, ch), "", inspectorCardStyle);
 

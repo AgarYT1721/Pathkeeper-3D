@@ -22,9 +22,14 @@ public class EnemyPathFinding : MonoBehaviour
 
     void Awake()
     {
-        spriteRenderer = GetComponent<SpriteRenderer>();
-        if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
-        if (spriteRenderer != null) initialSpriteScale = spriteRenderer.transform.localScale;
+        // If this enemy uses a multi-part 2D Puppet Rig, do NOT hijack its first child SpriteRenderer (BackLeg)!
+        // SwordsmanPuppetRig drives its own directional flipping, walk cycle, and squash/bounce.
+        if (GetComponentInChildren<SwordsmanPuppetRig>() == null)
+        {
+            spriteRenderer = GetComponent<SpriteRenderer>();
+            if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+            if (spriteRenderer != null) initialSpriteScale = spriteRenderer.transform.localScale;
+        }
         enemyScript = GetComponent<Enemy>();
     }
 

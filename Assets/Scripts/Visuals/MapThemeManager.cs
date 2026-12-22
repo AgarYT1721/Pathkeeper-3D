@@ -112,23 +112,26 @@ public class MapThemeManager : MonoBehaviour
 
     private void ApplyDarkDungeon()
     {
-        // 1. Bare-minimum directional lighting (Deep dark dungeon interior)
+        // 1. Atmospheric moonlight + rich cool-to-warm contrast
         if (sunLight != null)
         {
-            sunLight.color = new Color(0.35f, 0.40f, 0.55f); // Dim cool moonlight seepage
-            sunLight.intensity = 0.15f; // Bare-minimum light!
-            sunLight.shadowStrength = 0.95f;
-            sunLight.transform.rotation = Quaternion.Euler(65f, -30f, 0f);
+            sunLight.color = new Color(0.50f, 0.62f, 0.90f); // Crisp cool moonlight
+            sunLight.intensity = 0.48f;
+            sunLight.shadowStrength = 0.92f;
+            sunLight.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
         }
 
-        RenderSettings.ambientLight = new Color(0.05f, 0.06f, 0.09f); // Pitch dark dungeon ambient
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.14f, 0.18f, 0.28f);
+        RenderSettings.ambientEquatorColor = new Color(0.08f, 0.09f, 0.14f);
+        RenderSettings.ambientGroundColor = new Color(0.03f, 0.03f, 0.05f);
         if (Camera.main != null)
         {
             Camera.main.backgroundColor = new Color(0.03f, 0.04f, 0.07f);
         }
 
-        // 2. Spawn / Enable flickering dungeon torches around the perimeter and core
-        SetupDungeonTorches(true, new Color(1.0f, 0.58f, 0.18f), 2.0f);
+        // 2. Spawn / Enable warm flickering dungeon torches around the perimeter and core
+        SetupDungeonTorches(true, new Color(1.0f, 0.56f, 0.16f), 3.4f);
 
         // 3. Eerie, dark, creeping dungeon mist
         if (SideFogManager.Instance != null)
@@ -143,19 +146,22 @@ public class MapThemeManager : MonoBehaviour
 
     private void ApplyOpenPlains()
     {
-        // 1. Bright, cheerful golden sunlight
+        // 1. Crisp golden-hour sunlight with rich cool shadow contrast (no washed-out flat gray)
         if (sunLight != null)
         {
-            sunLight.color = new Color(1.0f, 0.96f, 0.88f);
-            sunLight.intensity = 1.15f; // Bright daylight
-            sunLight.shadowStrength = 0.65f;
-            sunLight.transform.rotation = Quaternion.Euler(50f, -40f, 0f);
+            sunLight.color = new Color(1.0f, 0.91f, 0.74f);
+            sunLight.intensity = 1.45f;
+            sunLight.shadowStrength = 0.85f;
+            sunLight.transform.rotation = Quaternion.Euler(42f, -38f, 0f);
         }
 
-        RenderSettings.ambientLight = new Color(0.45f, 0.52f, 0.62f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.34f, 0.44f, 0.60f);
+        RenderSettings.ambientEquatorColor = new Color(0.24f, 0.27f, 0.34f);
+        RenderSettings.ambientGroundColor = new Color(0.11f, 0.12f, 0.16f);
         if (Camera.main != null)
         {
-            Camera.main.backgroundColor = new Color(0.58f, 0.72f, 0.88f); // Bright blue sky
+            Camera.main.backgroundColor = new Color(0.45f, 0.60f, 0.78f);
         }
 
         // 2. Disable dungeon torches in open daylight
@@ -174,23 +180,26 @@ public class MapThemeManager : MonoBehaviour
 
     private void ApplyMoltenAbyss()
     {
-        // 1. Fiery volcanic magma glow
+        // 1. Dramatic volcanic magma rim light
         if (sunLight != null)
         {
-            sunLight.color = new Color(1.0f, 0.38f, 0.15f);
-            sunLight.intensity = 0.45f;
-            sunLight.shadowStrength = 0.85f;
-            sunLight.transform.rotation = Quaternion.Euler(45f, 120f, 0f);
+            sunLight.color = new Color(1.0f, 0.42f, 0.16f);
+            sunLight.intensity = 0.85f;
+            sunLight.shadowStrength = 0.90f;
+            sunLight.transform.rotation = Quaternion.Euler(40f, 125f, 0f);
         }
 
-        RenderSettings.ambientLight = new Color(0.18f, 0.06f, 0.04f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.24f, 0.08f, 0.06f);
+        RenderSettings.ambientEquatorColor = new Color(0.14f, 0.05f, 0.04f);
+        RenderSettings.ambientGroundColor = new Color(0.06f, 0.02f, 0.02f);
         if (Camera.main != null)
         {
-            Camera.main.backgroundColor = new Color(0.12f, 0.04f, 0.04f); // Volcanic ash sky
+            Camera.main.backgroundColor = new Color(0.10f, 0.03f, 0.03f);
         }
 
         // 2. Fiery lava torches / thermal vents
-        SetupDungeonTorches(true, new Color(1.0f, 0.25f, 0.05f), 2.4f);
+        SetupDungeonTorches(true, new Color(1.0f, 0.28f, 0.05f), 3.6f);
 
         // 3. Volcanic ash & fiery smoke clouds
         if (SideFogManager.Instance != null)

@@ -42,11 +42,19 @@ public class Enemy : MonoBehaviour
     private EnemyPathFinding pathfindingScript;
     private HealthBar healthBar;
     private SpriteRenderer spriteRenderer;
+    private SwordsmanPuppetRig puppetRig;
+
+    public float EffectiveSpeedMultiplier => baseSpeed * currentSlowMult;
+    public bool IsFrozen => slowDurationTimer > 0f && currentSlowMult <= 0.01f;
 
     void Awake()
     {
         pathfindingScript = GetComponent<EnemyPathFinding>();
-        spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        puppetRig = GetComponentInChildren<SwordsmanPuppetRig>();
+        if (puppetRig == null)
+        {
+            spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        }
         lastPosition = transform.position;
         isDying = false;
 
@@ -67,7 +75,8 @@ public class Enemy : MonoBehaviour
     public void InitializeEnemy(EnemyClass targetClass)
     {
         currentClass = targetClass;
-        if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        if (puppetRig == null) puppetRig = GetComponentInChildren<SwordsmanPuppetRig>();
+        if (puppetRig == null && spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
 
         hasTriggeredSpecial = false;
         supporterBuffsCast = 0;
@@ -125,6 +134,7 @@ public class Enemy : MonoBehaviour
 
     void SetPlaceholderVisuals(SpriteRenderer sr, Vector3 scale)
     {
+        if (puppetRig != null) return;
         if (sr != null)
         {
             sr.transform.localScale = scale * 1.4f;
@@ -457,12 +467,16 @@ public class Enemy : MonoBehaviour
 
         if (gameObject.activeInHierarchy && currentHP > 0)
         {
-            StartCoroutine(DamageFlashRoutine());
+            if (puppetRig == null) puppetRig = GetComponentInChildren<SwordsmanPuppetRig>();
+            if (puppetRig != null) puppetRig.PlayDamageAnimation();
+            else StartCoroutine(DamageFlashRoutine());
         }
 
         if (currentHP <= 0)
         {
             isDying = true;
+            if (puppetRig == null) puppetRig = GetComponentInChildren<SwordsmanPuppetRig>();
+            if (puppetRig != null) puppetRig.PlayDeathAnimation();
             StartCoroutine(DeathDissolveRoutine());
         }
     }

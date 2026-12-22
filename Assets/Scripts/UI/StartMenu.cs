@@ -6,6 +6,12 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class StartMenu : MonoBehaviour
 {
+    private void Awake()
+    {
+        BuildVersionWatermark.EnsureVisible();
+        StudioIntroController.TryPlayIntro();
+    }
+
     public void PlayGame()
     {
         if (SceneManager.sceneCountInBuildSettings > 1)

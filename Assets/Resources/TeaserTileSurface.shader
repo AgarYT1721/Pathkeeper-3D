@@ -51,14 +51,14 @@ Shader "Pathkeeper/TeaserTileSurface"
     float rim=smoothstep(.41,.495,max(abs(i.local.x),abs(i.local.z)))*top;
     stone*=1-rim*.18;
     float3 color=stone;float emission=0;
-    if(_Mode==3){emission=channels*(.9+.1*sin(_Time.y*1.4+_Seed));color=stone;}
-    else if(_Mode==4){color=lerp(stone,float3(.32,.53,.66),.7);emission=channels*.24;}
-    else if(_Mode==6){color=lerp(stone,float3(.075,.15,.025),.5);emission=channels*.30;}
-    else if(_Mode==7){color=lerp(stone,float3(.025,.055,.09),.4);emission=channels*.38;}
-    else if(_Mode==9){color=lerp(stone,float3(.085,.025,.12),.55);emission=channels*(.22+.07*sin(_Time.y*.8+_Seed));}
-    else if(_Mode==2){color=lerp(stone,float3(.055,.075,.085),.75);}
-    else if(_Mode==8){emission=channels*.5;}
-    else if(_Mode==10){emission=channels*.7;}
+    if(_Mode==3){emission=channels*(1.35+.25*sin(_Time.y*2.4+_Seed));color=lerp(stone,float3(.16,.05,.02),.35);}
+    else if(_Mode==4){color=lerp(stone,float3(.26,.54,.72),.72);emission=channels*(.55+.12*sin(_Time.y*1.8+_Seed));}
+    else if(_Mode==6){color=lerp(stone,float3(.06,.18,.03),.58);emission=channels*(.75+.18*sin(_Time.y*2.0+_Seed));}
+    else if(_Mode==7){color=lerp(stone,float3(.03,.08,.16),.48);emission=channels*(.85+.25*sin(_Time.y*4.5+_Seed));}
+    else if(_Mode==9){color=lerp(stone,float3(.12,.03,.18),.62);emission=channels*(.68+.18*sin(_Time.y*1.6+_Seed));}
+    else if(_Mode==2){color=lerp(stone,float3(.07,.06,.10),.70);emission=channels*.22;}
+    else if(_Mode==8){color=lerp(stone,float3(.16,.03,.04),.42);emission=channels*(.85+.20*sin(_Time.y*2.8+_Seed));}
+    else if(_Mode==10){emission=channels*.85;}
     float3 n=normalize(i.normal+float3(-ddx(h)*.12,0,-ddy(h)*.12)*top);
     Light light=GetMainLight(TransformWorldToShadowCoord(i.world));
     float3 lit=color*(SampleSH(n)+light.color*saturate(dot(n,light.direction))*light.shadowAttenuation);
