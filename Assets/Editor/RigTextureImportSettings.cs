@@ -12,7 +12,8 @@ public class RigTextureImportSettings : AssetPostprocessor
         if (string.IsNullOrEmpty(assetPath)) return;
 
         if (assetPath.Contains("Assets/Resources/AdventurerRigs/") ||
-            assetPath.Contains("Assets/Resources/SwordsmanRig/"))
+            assetPath.Contains("Assets/Resources/SwordsmanRig/") ||
+            assetPath.Contains("Assets/Resources/MainMenu/"))
         {
             TextureImporter importer = (TextureImporter)assetImporter;
             importer.npotScale = TextureImporterNPOTScale.None;

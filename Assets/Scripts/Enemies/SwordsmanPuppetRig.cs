@@ -7,6 +7,7 @@ using UnityEngine;
 /// - Swordsman (Red-Jacket Adventurer with Broadsword — Resources/AdventurerRigs/Swordsman/)
 /// - Tanker    (Blue-Armored Shield Knight — Resources/SwordsmanRig/)
 /// - Rogue     (Purple Hooded Masked Assassin — Resources/AdventurerRigs/Rogue/)
+/// - Priest    (Blonde Cleric with Cross Staff — Resources/AdventurerRigs/Priest/)
 /// Drives procedural Walking, Idle Breathing, Hit-Flinch Damage, and Death Collapse animations.
 /// </summary>
 public class SwordsmanPuppetRig : MonoBehaviour
@@ -40,11 +41,15 @@ public class SwordsmanPuppetRig : MonoBehaviour
     // Rogue (Purple Hooded Assassin)
     private static Sprite sprRogHeadTorso, sprRogFrontLeg, sprRogBackLeg, sprRogFrontArm, sprRogBackArm;
 
+    // Priest (Blonde Cleric with Cross Staff)
+    private static Sprite sprPrHead, sprPrTorso, sprPrFrontLeg, sprPrBackLeg, sprPrBackStaffArm;
+
     public static bool HasPuppetRig(Enemy.EnemyClass cls)
     {
         return cls == Enemy.EnemyClass.Swordsman ||
                cls == Enemy.EnemyClass.Tanker ||
-               cls == Enemy.EnemyClass.Rogue;
+               cls == Enemy.EnemyClass.Rogue ||
+               cls == Enemy.EnemyClass.Priest;
     }
 
     /// <summary>
@@ -163,6 +168,10 @@ public class SwordsmanPuppetRig : MonoBehaviour
         {
             BuildRogueRig();
         }
+        else if (rigClass == Enemy.EnemyClass.Priest)
+        {
+            BuildPriestRig();
+        }
         else
         {
             BuildSwordsmanRig();
@@ -202,6 +211,17 @@ public class SwordsmanPuppetRig : MonoBehaviour
         backArmJoint   = CreatePart("BackArm",   torsoJoint, sprRogBackArm,  new Vector3( 0.13f, 0.45f, 0f),  6);
         frontArmJoint  = CreatePart("FrontArm",  torsoJoint, sprRogFrontArm, new Vector3(-0.14f, 0.44f, 0f), 12);
         headJoint      = null;
+    }
+
+    private void BuildPriestRig()
+    {
+        // Blonde Cleric with White & Gold Robe + Cross Staff
+        backLegJoint   = CreatePart("BackLeg",      hipRoot, sprPrBackLeg,      new Vector3( 0.08f, 0.06f, 0f),  7);
+        frontLegJoint  = CreatePart("FrontLeg",     hipRoot, sprPrFrontLeg,     new Vector3(-0.07f, 0.06f, 0f),  9);
+        torsoJoint     = CreatePart("Torso",        hipRoot, sprPrTorso,        new Vector3( 0.00f, 0.00f, 0f), 10);
+        backArmJoint   = CreatePart("BackStaffArm", torsoJoint, sprPrBackStaffArm, new Vector3( 0.12f, 0.46f, 0f),  6);
+        headJoint      = CreatePart("Head",         torsoJoint, sprPrHead,         new Vector3( 0.01f, 0.50f, 0f), 14);
+        frontArmJoint  = null;
     }
 
     public void PlayDamageAnimation()
@@ -326,6 +346,12 @@ public class SwordsmanPuppetRig : MonoBehaviour
                 frontArmZ = -12f - s * 28f;
                 backArmZ  = -12f + s * 28f;
             }
+            else if (rigClass == Enemy.EnemyClass.Priest)
+            {
+                // Graceful cleric stride with gentle staff sway
+                frontArmZ = 0f;
+                backArmZ  = -4f + s * 14f;
+            }
             else
             {
                 // Red-jacket Swordsman: carries sword forward at the ready, back arm counter-swings
@@ -436,6 +462,14 @@ public class SwordsmanPuppetRig : MonoBehaviour
         sprRogBackLeg   = LoadPartSprite("AdventurerRigs/Rogue/BackLeg",   new Vector2(0.28f, 0.88f), rogPpu);
         sprRogFrontArm  = LoadPartSprite("AdventurerRigs/Rogue/FrontArm",  new Vector2(0.70f, 0.86f), rogPpu);
         sprRogBackArm   = LoadPartSprite("AdventurerRigs/Rogue/BackArm",   new Vector2(0.35f, 0.86f), rogPpu);
+
+        // 4. Priest (Blonde Cleric with Cross Staff)
+        const float prPpu = 345f;
+        sprPrHead         = LoadPartSprite("AdventurerRigs/Priest/Head",         new Vector2(0.51f, 0.24f), prPpu);
+        sprPrTorso        = LoadPartSprite("AdventurerRigs/Priest/Torso",        new Vector2(0.55f, 0.16f), prPpu);
+        sprPrFrontLeg     = LoadPartSprite("AdventurerRigs/Priest/FrontLeg",     new Vector2(0.48f, 0.88f), prPpu);
+        sprPrBackLeg      = LoadPartSprite("AdventurerRigs/Priest/BackLeg",      new Vector2(0.32f, 0.88f), prPpu);
+        sprPrBackStaffArm = LoadPartSprite("AdventurerRigs/Priest/BackStaffArm", new Vector2(0.09f, 0.66f), prPpu);
 
         spritesLoaded = true;
     }

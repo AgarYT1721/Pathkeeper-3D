@@ -148,43 +148,55 @@ public class DungeonVaultPlatform : MonoBehaviour
         );
         ApplyRockSeed(bridge, 88.4f);
 
-        // Flanking natural rock clusters at the bridge entrance
-        SpawnRockCluster(boulderGroup.transform, new Vector3(-halfW + 0.10f, 0.20f, bridgeLocalZ + 1.05f), 1.05f, 41);
-        SpawnRockCluster(boulderGroup.transform, new Vector3(-halfW + 0.10f, 0.20f, bridgeLocalZ - 1.05f), 1.00f, 57);
+        // Safe interior bounds well inside the stone floor & surrounding cliff boulders
+        float minSafeZ = -halfD + 1.15f;
+        float maxSafeZ =  halfD - 1.15f;
+
+        // Flanking natural rock clusters at the bridge entrance (clamped to stay on the cliff edge)
+        SpawnRockCluster(boulderGroup.transform, new Vector3(-halfW + 0.10f, 0.20f, Mathf.Clamp(bridgeLocalZ + 1.05f, minSafeZ, maxSafeZ)), 1.05f, 41);
+        SpawnRockCluster(boulderGroup.transform, new Vector3(-halfW + 0.10f, 0.20f, Mathf.Clamp(bridgeLocalZ - 1.05f, minSafeZ, maxSafeZ)), 1.00f, 57);
 
         // 4. Central Dungeon Core Crystal Shrine aligned with the End Tile bridge
         GameObject treasureGroup = new GameObject("TreasureHoard");
         treasureGroup.transform.SetParent(vaultRoot.transform, false);
 
-        Vector3 shrinePos = new Vector3(-0.35f, 0.18f, bridgeLocalZ);
+        float shrineZ = Mathf.Clamp(bridgeLocalZ, minSafeZ + 0.20f, maxSafeZ - 0.20f);
+        Vector3 shrinePos = new Vector3(-0.35f, 0.18f, shrineZ);
         BuildCoreShrine(treasureGroup.transform, shrinePos);
 
-        // 5. Hand-Crafted Arched Treasure Chests (placed cleanly along visible vault lanes)
-        BuildTreasureChest(treasureGroup.transform, new Vector3(-0.30f, 0.18f, bridgeLocalZ + 2.25f), -35f);
-        BuildTreasureChest(treasureGroup.transform, new Vector3(-0.20f, 0.18f, bridgeLocalZ - 2.35f), 28f);
-        BuildTreasureChest(treasureGroup.transform, new Vector3(-0.45f, 0.18f, bridgeLocalZ + 4.80f), -18f);
-        BuildTreasureChest(treasureGroup.transform, new Vector3( 0.45f, 0.18f, bridgeLocalZ - 4.40f), 14f);
-
-        // 6. Real Low-Poly Gold Coin Heaps, Stacked Trapezoidal Ingots & Pointed Crystal Gems
-        Vector3[] hoardSpots = new[]
+        // 5. Hand-Crafted Arched Treasure Chests (evenly distributed strictly inside the stone vault floor)
+        float[] chestT = { 0.10f, 0.36f, 0.64f, 0.90f };
+        float[] chestX = { -0.25f, 0.25f, -0.30f, 0.20f };
+        float[] chestYaw = { 28f, -22f, 18f, -32f };
+        for (int i = 0; i < chestT.Length; i++)
         {
-            new Vector3(-0.75f, 0.18f, bridgeLocalZ + 1.20f),
-            new Vector3(-0.70f, 0.18f, bridgeLocalZ - 1.25f),
-            new Vector3( 0.55f, 0.18f, bridgeLocalZ + 0.85f),
-            new Vector3( 0.55f, 0.18f, bridgeLocalZ - 0.95f),
-            new Vector3(-0.65f, 0.18f, bridgeLocalZ + 3.45f),
-            new Vector3(-0.55f, 0.18f, bridgeLocalZ - 3.40f),
-            new Vector3(-0.60f, 0.18f, bridgeLocalZ + 6.00f),
-            new Vector3(-0.45f, 0.18f, bridgeLocalZ - 5.50f),
-        };
+            float cz = Mathf.Lerp(minSafeZ + 0.20f, maxSafeZ - 0.20f, chestT[i]);
+            // Avoid overlapping the Dungeon Core Shrine
+            if (Mathf.Abs(cz - shrineZ) < 1.25f)
+            {
+                cz = (cz >= shrineZ)
+                    ? Mathf.Min(maxSafeZ - 0.15f, shrineZ + 1.35f)
+                    : Mathf.Max(minSafeZ + 0.15f, shrineZ - 1.35f);
+            }
+            BuildTreasureChest(treasureGroup.transform, new Vector3(chestX[i], 0.18f, cz), chestYaw[i]);
+        }
 
-        for (int i = 0; i < hoardSpots.Length; i++)
+        // 6. Real Low-Poly Gold Coin Heaps, Stacked Trapezoidal Ingots & Pointed Crystal Gems (strictly bounded)
+        int hoardCount = 7;
+        for (int i = 0; i < hoardCount; i++)
         {
-            BuildArtisanalGoldHoard(treasureGroup.transform, hoardSpots[i], i);
+            float t = (i + 0.5f) / hoardCount;
+            float hz = Mathf.Lerp(minSafeZ, maxSafeZ, t);
+            float hx = (i % 2 == 0) ? -0.68f : 0.42f;
+            if (Mathf.Abs(hz - shrineZ) < 1.15f && hx < 0f)
+            {
+                hx = 0.52f; // Tuck cleanly beside the shrine instead of clipping into it
+            }
+            BuildArtisanalGoldHoard(treasureGroup.transform, new Vector3(hx, 0.18f, hz), i);
         }
 
         // 7. Subtle Rising Golden Sparkle Motes
-        CreateGoldSparkles(treasureGroup.transform, new Vector3(-0.15f, 0.35f, bridgeLocalZ), new Vector3(2.2f, 0.2f, Mathf.Min(platformDepth - 3.0f, 11.5f)));
+        CreateGoldSparkles(treasureGroup.transform, new Vector3(-0.15f, 0.35f, 0f), new Vector3(2.2f, 0.2f, Mathf.Max(2.0f, (maxSafeZ - minSafeZ))));
     }
 
     private void BuildCoreShrine(Transform parent, Vector3 pos)

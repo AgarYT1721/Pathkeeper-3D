@@ -75,6 +75,7 @@ Unlike conventional tower defense games where defenders place static turrets alo
   - **Swordsman** *(Red-Jacket Broadsword Adventurer — 6 parts)*
   - **Tanker** *(Blue-Armored Tower Shield Knight — 7 parts)*
   - **Rogue** *(Purple Hooded Masked Assassin — 5 parts)*
+  - **Priest** *(Blonde Cleric with Cross Staff — 5 parts)*
 - Procedural class-tailored walk cycles, idle breathing, hit-flinch recoil flashes, freeze tinting, soft feathered oval shadows, and death collapse animations.
 - Automatic Editor `AssetPostprocessor` (`RigTextureImportSettings.cs`) enforces `NPOTScale = None` to preserve exact 1:1 limb proportions.
 
@@ -140,20 +141,25 @@ Six distinct enemy classes invade across a **5-wave campaign**, targeting your *
 <div align="center">
 <table>
 <tr>
-<td align="center" width="33%">
-<img src="docs/characters/Swordsman.png" height="175" alt="Swordsman" /><br />
+<td align="center" width="25%">
+<img src="docs/characters/Swordsman.png" height="165" alt="Swordsman" /><br />
 <strong>⚔️ Swordsman</strong><br />
-<sub>Balanced Vanguard • 6-Part Puppet Rig</sub>
+<sub>Balanced Vanguard<br />6-Part Puppet Rig</sub>
 </td>
-<td align="center" width="33%">
-<img src="docs/characters/Tanker.png" height="175" alt="Tanker" /><br />
+<td align="center" width="25%">
+<img src="docs/characters/Tanker.png" height="165" alt="Tanker" /><br />
 <strong>🛡️ Tanker</strong><br />
-<sub>Armored Shield Wall • 7-Part Puppet Rig</sub>
+<sub>Armored Shield Wall<br />7-Part Puppet Rig</sub>
 </td>
-<td align="center" width="33%">
-<img src="docs/characters/Rogue.png" height="175" alt="Rogue" /><br />
+<td align="center" width="25%">
+<img src="docs/characters/Rogue.png" height="165" alt="Rogue" /><br />
 <strong>🗡️ Rogue</strong><br />
-<sub>High-Speed Assassin • 5-Part Puppet Rig</sub>
+<sub>High-Speed Assassin<br />5-Part Puppet Rig</sub>
+</td>
+<td align="center" width="25%">
+<img src="docs/characters/Priest.png" height="165" alt="Priest" /><br />
+<strong>✝️ Priest</strong><br />
+<sub>Cleansing Cleric<br />5-Part Puppet Rig</sub>
 </td>
 </tr>
 </table>
@@ -164,7 +170,7 @@ Six distinct enemy classes invade across a **5-wave campaign**, targeting your *
 | **⚔️ Swordsman** | `100` | `0%` | `1.0x` | Balanced frontline vanguard | 2D Puppet Rig *(6 parts)* | Spike, Burn, Poison |
 | **🛡️ Tanker** | `200` | `50%` | `0.6x` | Heavy physical damage mitigation | 2D Puppet Rig *(7 parts)* | **Curse** + Poison / Pitfall |
 | **🗡️ Rogue** | `60` | `0%` | `1.8x` | High-speed evasion rush | 2D Puppet Rig *(5 parts)* | **Bleed** + Freeze / Static |
-| **✝️ Priest** | `75` | `0%` | `0.9x` | **Cleansing Aura** — heals ally within `3.5u` (`<75% HP`) for `+40 HP` & purges debuffs *(1×)* | 2.5D Chibi Sprite | High burst Spike / Pitfall |
+| **✝️ Priest** | `75` | `0%` | `0.9x` | **Cleansing Aura** — heals ally within `3.5u` (`<75% HP`) for `+40 HP` & purges debuffs *(1×)* | 2D Puppet Rig *(5 parts)* | High burst Spike / Pitfall |
 | **🎵 Supporter (Bard)** | `80` | `5%` | `1.0x` | **Inspirational Buff** — casts up to 2× party buffs (`+40%` Speed, `+20%` Armor, or `+30 HP` heal within `3.5u`) | 2.5D Chibi Sprite | Freeze + AoE Burn / Poison |
 | **👑 Paladin (Boss)** | `350` | `40%` | `0.7x` | **Lay on Hands** — triggers at `<50% HP` to cleanse all debuffs & restore full `350 HP` *(1×)* | 2.5D Chibi Sprite | **Curse** + Freeze + Lv.3 Pitfall |
 
@@ -248,7 +254,8 @@ Pathkeeper 3D/
 │   ├── Resources/
 │   │   ├── AdventurerRigs/
 │   │   │   ├── Swordsman/                   # 6 sliced puppet limbs (Head, Torso, Legs, Arms)
-│   │   │   └── Rogue/                       # 5 sliced puppet limbs (HeadTorso, Legs, Arms)
+│   │   │   ├── Rogue/                       # 5 sliced puppet limbs (HeadTorso, Legs, Arms)
+│   │   │   └── Priest/                      # 5 sliced puppet limbs (Head, Torso, Legs, BackStaffArm)
 │   │   ├── SwordsmanRig/                    # 7 sliced Tanker Shield Knight limbs
 │   │   ├── Fonts/
 │   │   │   └── Rajdhani-SemiBold.ttf        # Technical build watermark typography

@@ -8,6 +8,7 @@ public class StartMenu : MonoBehaviour
 {
     private void Awake()
     {
+        ParallaxMainMenuController.BuildMenu(this);
         BuildVersionWatermark.EnsureVisible();
         StudioIntroController.TryPlayIntro();
     }
